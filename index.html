@@ -7,94 +7,114 @@
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { margin: 0; background: #0b0f14; color: #fff; font-family: 'Segoe UI', system-ui, sans-serif; }
+      body { margin: 0; background: #0b0f14; color: #fff; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
       #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
-      .clip { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 60px; text-align: center; }
-      .badge { display: inline-block; padding: 14px 32px; border-radius: 999px; font-size: 34px; font-weight: 800; letter-spacing: 1px; margin-bottom: 40px; }
+      .clip { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 90px 60px; text-align: center; }
+      .badge { display: inline-block; padding: 16px 36px; border-radius: 999px; font-size: 36px; font-weight: 800; letter-spacing: 1.5px; margin-bottom: 48px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
       .badge-yellow { background: #facc15; color: #000; }
       .badge-red { background: #ef4444; color: #fff; }
       .badge-green { background: #22c55e; color: #000; }
-      h1 { font-size: 92px; line-height: 1.05; font-weight: 900; }
-      h2 { font-size: 64px; line-height: 1.1; font-weight: 800; }
-      p { font-size: 46px; line-height: 1.2; margin-top: 24px; }
-      .price-old { font-size: 52px; text-decoration: line-through; color: #fca5a5; margin-right: 24px; }
-      .price-new { font-size: 120px; font-weight: 900; color: #facc15; text-shadow: 0 0 24px rgba(250,204,21,0.6); }
-      .cta { margin-top: 48px; background: #ec4899; color: #fff; padding: 36px 64px; border-radius: 999px; font-size: 52px; font-weight: 900; }
-      .chips { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 32px; }
-      .chip { background: rgba(255,255,255,0.15); padding: 18px 28px; border-radius: 16px; font-size: 38px; font-weight: 700; }
-      .blender { font-size: 220px; line-height: 1; }
-      .progress { position: absolute; bottom: 0; left: 0; height: 8px; background: #facc15; }
+      .badge-blue { background: #3b82f6; color: #fff; }
+      h1 { font-size: 96px; line-height: 1.02; font-weight: 900; text-shadow: 0 4px 24px rgba(0,0,0,0.5); }
+      h2 { font-size: 72px; line-height: 1.08; font-weight: 900; text-shadow: 0 4px 24px rgba(0,0,0,0.5); }
+      p { font-size: 48px; line-height: 1.2; margin-top: 28px; opacity: 0.95; }
+      .chips { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin-top: 36px; }
+      .chip { background: rgba(255,255,255,0.18); border: 2px solid rgba(255,255,255,0.3); padding: 20px 30px; border-radius: 18px; font-size: 40px; font-weight: 700; backdrop-filter: blur(4px); }
+      .blender { font-size: 240px; line-height: 1; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.4)); }
+      .price-row { display: flex; align-items: center; justify-content: center; gap: 24px; margin-top: 24px; }
+      .price-old { font-size: 56px; text-decoration: line-through; color: #fca5a5; opacity: 0.8; }
+      .price-new { font-size: 132px; font-weight: 900; color: #facc15; text-shadow: 0 0 32px rgba(250,204,21,0.7), 0 4px 12px rgba(0,0,0,0.4); }
+      .cta { margin-top: 48px; background: linear-gradient(135deg,#ec4899,#db2777); color: #fff; padding: 40px 72px; border-radius: 999px; font-size: 56px; font-weight: 900; box-shadow: 0 12px 32px rgba(236,72,153,0.5); }
+      .caption { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; padding: 18px 36px; border-radius: 16px; font-size: 44px; font-weight: 700; max-width: 90%; text-align: center; backdrop-filter: blur(8px); }
+      .progress { position: absolute; bottom: 0; left: 0; height: 10px; background: linear-gradient(90deg,#facc15,#ec4899); width: 0%; box-shadow: 0 0 12px rgba(250,204,21,0.6); }
+      .arrow { font-size: 96px; margin-top: 16px; animation: bounce 1s ease-in-out infinite; }
+      @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(12px)} }
     </style>
   </head>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="24" data-width="1080" data-height="1920">
-      <!-- Escena 1: gancho -->
-      <section id="s1" class="clip" data-start="0" data-duration="3" data-track-index="0" style="background: linear-gradient(160deg,#1e1b4b,#0f172a);">
+      <!-- Escena 1: gancho (0-3) -->
+      <section id="s1" class="clip" data-start="0" data-duration="3" data-track-index="0" style="background: linear-gradient(160deg,#1e1b4b 0%,#312e81 50%,#0f172a 100%);">
         <span class="badge badge-yellow">LICUADORA PORTATIL</span>
-        <h1 id="t1">Sin tiempo para desayunar?</h1>
+        <h1 id="t1">Sin tiempo para<br>desayunar?</h1>
         <p id="sub1">Hazlo en 30 segundos</p>
+        <div class="caption" id="cap1">Sin tiempo para desayunar?</div>
       </section>
-      <!-- Escena 2: problema -->
-      <section id="s2" class="clip" data-start="3" data-duration="4" data-track-index="0" style="background: linear-gradient(160deg,#7f1d1d,#0f172a);">
+      <!-- Escena 2: problema (3-7) -->
+      <section id="s2" class="clip" data-start="3" data-duration="4" data-track-index="0" style="background: linear-gradient(160deg,#7f1d1d 0%,#991b1b 50%,#0f172a 100%);">
         <span class="badge badge-red">EL PROBLEMA</span>
-        <h2>Media cocina y un lio de lavar</h2>
+        <h2>Media cocina y<br>un lio de lavar</h2>
         <p>Demasiado tiempo, demasiado espacio</p>
+        <div class="caption" id="cap2">Media cocina y un lio de lavar</div>
       </section>
-      <!-- Escena 3: producto -->
-      <section id="s3" class="clip" data-start="7" data-duration="5" data-track-index="0" style="background: linear-gradient(160deg,#14532d,#0f172a);">
+      <!-- Escena 3: producto (7-12) -->
+      <section id="s3" class="clip" data-start="7" data-duration="5" data-track-index="0" style="background: linear-gradient(160deg,#14532d 0%,#166534 50%,#0f172a 100%);">
         <span class="badge badge-green">LA SOLUCION</span>
-        <div class="blender">&#129380;</div>
+        <div class="blender" id="blender">&#129380;</div>
         <h2>Bate en 30 segundos</h2>
         <p>Donde quieras, cuando quieras</p>
+        <div class="caption" id="cap3">Bate en 30 segundos</div>
       </section>
-      <!-- Escena 4: beneficios -->
-      <section id="s4" class="clip" data-start="12" data-duration="5" data-track-index="0" style="background: linear-gradient(160deg,#1e3a8a,#0f172a);">
-        <span class="badge badge-yellow">BENEFICIOS</span>
+      <!-- Escena 4: beneficios (12-17) -->
+      <section id="s4" class="clip" data-start="12" data-duration="5" data-track-index="0" style="background: linear-gradient(160deg,#1e3a8a 0%,#1e40af 50%,#0f172a 100%);">
+        <span class="badge badge-blue">BENEFICIOS</span>
         <div class="chips">
-          <span class="chip">USB recargable</span>
-          <span class="chip">Se lava sola</span>
-          <span class="chip">Cabe en tu bolso</span>
-          <span class="chip">Sin cables</span>
+          <span class="chip" id="c1">USB recargable</span>
+          <span class="chip" id="c2">Se lava sola</span>
+          <span class="chip" id="c3">Cabe en tu bolso</span>
+          <span class="chip" id="c4">Sin cables</span>
         </div>
+        <div class="caption" id="cap4">USB recargable, se lava sola</div>
       </section>
-      <!-- Escena 5: oferta -->
-      <section id="s5" class="clip" data-start="17" data-duration="4" data-track-index="0" style="background: linear-gradient(160deg,#581c87,#0f172a);">
+      <!-- Escena 5: oferta (17-21) -->
+      <section id="s5" class="clip" data-start="17" data-duration="4" data-track-index="0" style="background: linear-gradient(160deg,#581c87 0%,#6b21a8 50%,#0f172a 100%);">
         <span class="badge badge-red">OFERTA DE HOY</span>
-        <div>
+        <div class="price-row">
           <span class="price-old">$29.99</span>
-          <span class="price-new">$19.99</span>
+          <span class="price-new" id="pricenew">$19.99</span>
         </div>
         <p>Solo por hoy</p>
+        <div class="caption" id="cap5">Solo $19.99 hoy</div>
       </section>
-      <!-- Escena 6: CTA -->
-      <section id="s6" class="clip" data-start="21" data-duration="3" data-track-index="0" style="background: linear-gradient(160deg,#831843,#0f172a);">
-        <span class="cta">Toca el carrito</span>
+      <!-- Escena 6: CTA (21-24) -->
+      <section id="s6" class="clip" data-start="21" data-duration="3" data-track-index="0" style="background: linear-gradient(160deg,#831843 0%,#9d174d 50%,#0f172a 100%);">
+        <span class="cta" id="cta">Toca el carrito</span>
         <p>Pide la tuya hoy</p>
-        <div style="font-size: 80px; margin-top: 24px;">&#11015;</div>
+        <div class="arrow">&#11015;</div>
+        <div class="caption" id="cap6">Toca el carrito</div>
       </section>
-      <div id="bar" class="progress" style="width: 0%;"></div>
+      <div id="bar" class="progress"></div>
     </div>
 
     <script>
       window.__timelines = window.__timelines || {};
       const tl = gsap.timeline({ paused: true });
 
-      // Escena 1
-      tl.fromTo("#s1 h1", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0.1);
-      tl.fromTo("#s1 p", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, 0.4);
-      // Escena 2
-      tl.fromTo("#s2 h2", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5 }, 3.1);
-      // Escena 3
-      tl.fromTo("#s3 .blender", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: "back.out(1.7)" }, 7.1);
-      tl.fromTo("#s3 h2", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, 7.4);
-      // Escena 4 chips
-      tl.fromTo("#s4 .chip", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, stagger: 0.12 }, 12.2);
-      // Escena 5 precio
-      tl.fromTo("#s5 .price-new", { scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(1.7)" }, 17.2);
-      // Escena 6 CTA
-      tl.fromTo("#s6 .cta", { scale: 0.8, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(1.7)" }, 21.1);
+      // Escena 1: hook visible desde el primer fotograma
+      tl.fromTo("#t1", { y: 24 }, { y: 0, duration: 0.5, ease: "power3.out" }, 0);
+      tl.fromTo("#sub1", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, 0.3);
+      tl.fromTo("#cap1", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3 }, 0.2);
 
-      // Barra de progreso 0->100 en 24s
+      // Escena 2
+      tl.fromTo("#s2 h2", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 3.1);
+      tl.fromTo("#s2 p", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, 3.4);
+
+      // Escena 3
+      tl.fromTo("#blender", { scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: "back.out(1.7)" }, 7.1);
+      tl.fromTo("#s3 h2", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, 7.4);
+      tl.fromTo("#s3 p", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3 }, 7.6);
+
+      // Escena 4 chips
+      tl.fromTo("#s4 .chip", { y: 30, opacity: 0, scale: 0.9 }, { y: 0, opacity: 1, scale: 1, duration: 0.35, stagger: 0.12, ease: "power2.out" }, 12.2);
+
+      // Escena 5 precio
+      tl.fromTo("#pricenew", { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: "back.out(1.7)" }, 17.2);
+      tl.fromTo("#s5 p", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3 }, 17.6);
+
+      // Escena 6 CTA
+      tl.fromTo("#cta", { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(1.7)" }, 21.1);
+
+      // Barra de progreso 0 -> 100% en 24s
       tl.to("#bar", { width: "100%", duration: 24, ease: "none" }, 0);
 
       window.__timelines.main = tl;
