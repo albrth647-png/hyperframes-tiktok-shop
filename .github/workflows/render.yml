@@ -19,6 +19,17 @@ jobs:
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
+      - name: Generate voice
+        run: |
+          python3 - <<'PY'
+          import edge_tts, asyncio
+          async def main():
+              text = open('voice.txt').read()
+              c = edge_tts.Communicate(text, 'es-AR-TomasNeural')
+              await c.save('voice.mp3')
+          asyncio.run(main())
+          PY
+
       - name: Render video
         run: npx --yes hyperframes@latest render --output out/video.mp4
 
