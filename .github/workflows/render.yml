@@ -81,6 +81,10 @@ jobs:
         run: |
           mkdir -p ~/.config/rclone
           printf '%s' "${{ secrets.RCLONE_CONFIG }}" > ~/.config/rclone/rclone.conf
+          echo "--- config show ---"
+          rclone config show
+          echo "--- rclone about ---"
+          rclone about gdrive:
 
       - name: Upload to Google Drive
         run: |
