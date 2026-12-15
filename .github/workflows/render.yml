@@ -74,6 +74,9 @@ jobs:
           name: video-mp4
           path: out/${{ env.VIDEO_FILE }}
 
+      - name: Install rclone
+        run: curl https://rclone.org/install.sh | sudo bash
+
       - name: Configure rclone
         run: |
           mkdir -p ~/.config/rclone
