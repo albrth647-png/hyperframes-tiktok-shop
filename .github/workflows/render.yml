@@ -75,20 +75,17 @@ jobs:
           path: out/${{ env.VIDEO_FILE }}
 
       - name: Configure rclone
-        if: ${{ secrets.RCLONE_CONFIG != '' }}
         run: |
           mkdir -p ~/.config/rclone
           printf '%s' "${{ secrets.RCLONE_CONFIG }}" > ~/.config/rclone/rclone.conf
 
       - name: Upload to Google Drive
-        if: ${{ secrets.RCLONE_CONFIG != '' }}
         run: |
           rclone copy "out/${{ env.VIDEO_FILE }}" gdrive:
           DRIVE_LINK=$(rclone link "gdrive:${{ env.VIDEO_FILE }}")
           echo "DRIVE_LINK=$DRIVE_LINK" >> $GITHUB_ENV
 
       - name: Callback Worker
-        if: ${{ secrets.RCLONE_CONFIG != '' && env.DRIVE_LINK != '' }}
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
           WORKER_URL: https://saas-tiktok-api.yurislay9.workers.dev
