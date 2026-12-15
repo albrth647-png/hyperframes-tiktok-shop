@@ -2,6 +2,23 @@ name: Render HyperFrames
 
 on:
   workflow_dispatch:
+    inputs:
+      video_id:
+        description: 'ID del video'
+        required: false
+        type: string
+      voice_text:
+        description: 'Texto de voz'
+        required: false
+        type: string
+      product_name:
+        description: 'Nombre del producto'
+        required: false
+        type: string
+      product_price:
+        description: 'Precio'
+        required: false
+        type: string
 
 jobs:
   render:
@@ -18,6 +35,19 @@ jobs:
 
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Write voice text
+        env:
+          VOICE_TEXT: ${{ inputs.voice_text }}
+        run: |
+          python3 - <<'PY'
+          import os
+          text = os.environ.get('VOICE_TEXT', '').strip()
+          if not text:
+              text = open('voice.txt').read()
+          with open('voice.txt', 'w', encoding='utf-8') as f:
+              f.write(text)
+          PY
 
       - name: Generate voice
         run: |
