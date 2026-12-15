@@ -92,7 +92,7 @@ jobs:
       - name: Callback Worker
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
-          WORKER_URL: https://saas-tiktok-api.yurislay9.workers.dev
+          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
           VIDEO_ID: ${{ inputs.video_id }}
           DRIVE_LINK: ${{ env.DRIVE_LINK }}
         run: |
