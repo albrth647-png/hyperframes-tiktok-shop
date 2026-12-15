@@ -53,6 +53,27 @@ jobs:
               f.write(text)
           PY
 
+      - name: Progress 20%
+        env:
+          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          vid = os.environ.get('VIDEO_ID','')
+          tok = os.environ.get('WORKER_TOKEN','')
+          base = os.environ.get('WORKER_URL','')
+          if not vid: 
+              print('no video_id'); raise SystemExit(0)
+          data = json.dumps({'status':'progress','progress':20,'stage':'voz'}).encode()
+          req = urllib.request.Request(f'{base}/api/videos/{vid}/complete', data=data, method='POST',
+              headers={'Authorization': f'Bearer {tok}','Content-Type':'application/json','User-Agent':'curl/8.0'})
+          try:
+              with urllib.request.urlopen(req) as r: print(r.status, r.read().decode())
+          except Exception as e: print('progress err:', e)
+          PY
+
       - name: Generate voice
         run: |
           pip install --quiet edge-tts
@@ -65,8 +86,50 @@ jobs:
           asyncio.run(main())
           PY
 
+      - name: Progress 35%
+        env:
+          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          vid = os.environ.get('VIDEO_ID','')
+          tok = os.environ.get('WORKER_TOKEN','')
+          base = os.environ.get('WORKER_URL','')
+          if not vid: 
+              print('no video_id'); raise SystemExit(0)
+          data = json.dumps({'status':'progress','progress':35,'stage':'render'}).encode()
+          req = urllib.request.Request(f'{base}/api/videos/{vid}/complete', data=data, method='POST',
+              headers={'Authorization': f'Bearer {tok}','Content-Type':'application/json','User-Agent':'curl/8.0'})
+          try:
+              with urllib.request.urlopen(req) as r: print(r.status, r.read().decode())
+          except Exception as e: print('progress err:', e)
+          PY
+
       - name: Render video
         run: npx --yes hyperframes@latest render --output out/${{ env.VIDEO_FILE }}
+
+      - name: Progress 70%
+        env:
+          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          vid = os.environ.get('VIDEO_ID','')
+          tok = os.environ.get('WORKER_TOKEN','')
+          base = os.environ.get('WORKER_URL','')
+          if not vid: 
+              print('no video_id'); raise SystemExit(0)
+          data = json.dumps({'status':'progress','progress':70,'stage':'upload'}).encode()
+          req = urllib.request.Request(f'{base}/api/videos/{vid}/complete', data=data, method='POST',
+              headers={'Authorization': f'Bearer {tok}','Content-Type':'application/json','User-Agent':'curl/8.0'})
+          try:
+              with urllib.request.urlopen(req) as r: print(r.status, r.read().decode())
+          except Exception as e: print('progress err:', e)
+          PY
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -89,6 +152,27 @@ jobs:
           DRIVE_LINK=$(rclone link "gdrive:${{ env.VIDEO_FILE }}")
           echo "DRIVE_LINK=$DRIVE_LINK" >> $GITHUB_ENV
 
+      - name: Progress 95%
+        env:
+          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          vid = os.environ.get('VIDEO_ID','')
+          tok = os.environ.get('WORKER_TOKEN','')
+          base = os.environ.get('WORKER_URL','')
+          if not vid: 
+              print('no video_id'); raise SystemExit(0)
+          data = json.dumps({'status':'progress','progress':95,'stage':'finalizando'}).encode()
+          req = urllib.request.Request(f'{base}/api/videos/{vid}/complete', data=data, method='POST',
+              headers={'Authorization': f'Bearer {tok}','Content-Type':'application/json','User-Agent':'curl/8.0'})
+          try:
+              with urllib.request.urlopen(req) as r: print(r.status, r.read().decode())
+          except Exception as e: print('progress err:', e)
+          PY
+
       - name: Callback Worker
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
@@ -102,10 +186,31 @@ jobs:
           drive_link = os.environ.get('DRIVE_LINK', '')
           token = os.environ.get('WORKER_TOKEN', '')
           base = os.environ.get('WORKER_URL', '')
-          data = json.dumps({'status': 'done', 'drive_link': drive_link}).encode()
+          data = json.dumps({'status': 'done', 'drive_link': drive_link, 'progress': 100, 'stage': 'done'}).encode()
           req = urllib.request.Request(f'{base}/api/videos/{video_id}/complete',
               data=data, method='POST',
               headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json', 'User-Agent': 'curl/8.0'})
           with urllib.request.urlopen(req) as r:
               print(r.status, r.read().decode())
+          PY
+
+      - name: Report failure
+        if: failure()
+        env:
+          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          vid = os.environ.get('VIDEO_ID','')
+          tok = os.environ.get('WORKER_TOKEN','')
+          base = os.environ.get('WORKER_URL','')
+          if not vid: raise SystemExit(0)
+          data = json.dumps({'status':'failed','error_message':'render failed','progress':0}).encode()
+          req = urllib.request.Request(f'{base}/api/videos/{vid}/complete', data=data, method='POST',
+              headers={'Authorization': f'Bearer {tok}','Content-Type':'application/json','User-Agent':'curl/8.0'})
+          try:
+              with urllib.request.urlopen(req) as r: print(r.status, r.read().decode())
+          except Exception as e: print('fail cb err:', e)
           PY
