@@ -105,7 +105,7 @@ jobs:
           data = json.dumps({'status': 'done', 'drive_link': drive_link}).encode()
           req = urllib.request.Request(f'{base}/api/videos/{video_id}/complete',
               data=data, method='POST',
-              headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
+              headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json', 'User-Agent': 'curl/8.0'})
           with urllib.request.urlopen(req) as r:
               print(r.status, r.read().decode())
           PY
