@@ -221,6 +221,8 @@ jobs:
           python3 - <<'PY'
           import json, os, urllib.request
           video_id = os.environ.get('VIDEO_ID', '')
+          if not video_id:
+              print('no video_id'); raise SystemExit(0)
           drive_link = os.environ.get('DRIVE_LINK', '')
           token = os.environ.get('WORKER_TOKEN', '')
           base = os.environ.get('WORKER_URL', '')
