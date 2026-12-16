@@ -6,99 +6,132 @@
     <title>{{PRODUCT_NAME}} - Clean Studio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
     <style>
       :root {
-        --bg: #f3efe7;
-        --surface: #fbfaf7;
-        --ink: #1a1a1a;
-        --muted: #6b6b6b;
-        --accent: #1a1a1a;
+        --bg: #f5f1ea;
+        --surface: #faf8f4;
+        --ink: #171717;
+        --muted: #6a6a6a;
+        --accent: #171717;
         --gold: #b8923a;
+        --cream: #f5f1ea;
       }
       * { box-sizing: border-box; margin: 0; padding: 0; }
       html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; }
       #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); }
 
-      /* Wall background with soft gradient */
-      .wall {
+      /* Soft studio lighting backdrop */
+      .backdrop {
         position: absolute; inset: 0; z-index: 0;
-        background: linear-gradient(180deg, #f7f4ee 0%, #ece7dd 100%);
+        background:
+          radial-gradient(ellipse 70% 45% at 50% 22%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 60%),
+          linear-gradient(180deg, #f7f3ec 0%, #efe9de 55%, #e7e0d3 100%);
       }
-      .wall-glow {
-        position: absolute; top: 8%; left: 50%; transform: translateX(-50%);
-        width: 900px; height: 900px; z-index: 0; pointer-events: none;
-        background: radial-gradient(circle, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0) 60%);
+      .vignette {
+        position: absolute; inset: 0; z-index: 0; pointer-events: none;
+        background: radial-gradient(ellipse 90% 90% at 50% 50%, rgba(0,0,0,0) 55%, rgba(60,45,30,0.18) 100%);
       }
 
-      /* Marble surface at bottom */
+      /* Marble surface */
       .surface {
-        position: absolute; left: 0; right: 0; bottom: 0; height: 46%; z-index: 1;
-        background-color: #fbfaf7;
-        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='480' height='480'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='0.012 0.04' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23m)' opacity='0.18'/></svg>");
-        background-size: 480px 480px;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
+        position: absolute; left: 0; right: 0; bottom: 0; height: 49%; z-index: 1;
+        background-color: #faf8f4;
+        background-image:
+          url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='0.008 0.03' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23m)' opacity='0.16'/></svg>"),
+          linear-gradient(180deg, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0) 12%);
+        background-size: 512px 512px, 100% 100%;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), inset 0 24px 40px rgba(255,255,255,0.35);
       }
       .surface::before {
-        content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-        background: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.08) 50%, rgba(0,0,0,0) 100%);
+        content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+        background: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.06) 50%, rgba(0,0,0,0) 100%);
+      }
+      /* subtle marble veins */
+      .veins {
+        position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0.35;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='940'><g stroke='rgba(180,160,130,0.35)' stroke-width='1' fill='none'><path d='M 0 200 Q 270 160 540 260 T 1080 220'/><path d='M 0 420 Q 360 360 720 460 T 1080 400'/><path d='M 0 640 Q 200 600 420 680 T 900 620 T 1080 660'/><path d='M 120 80 Q 300 40 500 120 T 900 90'/></g></svg>");
+        background-size: 100% 100%;
       }
 
-      /* Soft shadow under product (on surface) */
+      /* Contact shadow on surface */
       .shadow {
-        position: absolute; left: calc(50% - 210px); bottom: 44%; width: 420px; height: 54px;
+        position: absolute; left: calc(50% - 230px); bottom: 43%; width: 460px; height: 60px;
         z-index: 2; opacity: 0; pointer-events: none;
-        background: radial-gradient(ellipse at center, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.12) 45%, rgba(0,0,0,0) 72%);
-        filter: blur(8px);
+        background: radial-gradient(ellipse at center, rgba(20,15,10,0.32) 0%, rgba(20,15,10,0.12) 48%, rgba(20,15,10,0) 74%);
+        filter: blur(10px);
         transform-origin: 50% 50%;
       }
 
+      /* Product + reflection stage */
       .product-wrap {
-        position: absolute; left: calc(50% - 290px); bottom: 44%; width: 580px; height: 780px;
+        position: absolute; left: calc(50% - 310px); bottom: 43%; width: 620px; height: 860px;
         z-index: 3; display: flex; align-items: flex-end; justify-content: center;
       }
       .product {
         width: 100%; height: 100%; object-fit: contain; object-position: center bottom;
         transform-origin: 50% 100%; opacity: 0;
-        filter: drop-shadow(0 24px 30px rgba(0,0,0,0.18));
+        filter: drop-shadow(0 26px 34px rgba(0,0,0,0.22));
+      }
+      .reflection-wrap {
+        position: absolute; left: calc(50% - 310px); bottom: 845px; width: 620px; height: 860px;
+        z-index: 2; pointer-events: none; opacity: 0;
+        transform: scaleY(-1);
+        -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.18) 35%, rgba(0,0,0,0) 70%);
+        mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.18) 35%, rgba(0,0,0,0) 70%);
+      }
+      .reflection {
+        width: 100%; height: 100%; object-fit: contain; object-position: center bottom;
+        filter: blur(3px) brightness(1.05) saturate(0.9);
+        opacity: 0.5;
       }
 
-      .top { position: absolute; left: 100px; right: 100px; top: 260px; z-index: 5; text-align: center; }
+      /* Light sweep */
+      .sweep {
+        position: absolute; top: 0; left: -320px; width: 320px; height: 100%; z-index: 4; pointer-events: none;
+        background: linear-gradient(105deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.35) 50%, rgba(255,255,255,0) 100%);
+        opacity: 0; mix-blend-mode: screen;
+      }
+
+      /* Top text block */
+      .top { position: absolute; left: 90px; right: 90px; top: 230px; z-index: 5; text-align: center; }
       .badge {
-        display: inline-block; padding: 12px 28px; border-radius: 999px;
-        background: rgba(26,26,26,0.06); color: var(--ink);
-        font-size: 26px; font-weight: 700; letter-spacing: 2px;
+        display: inline-block; padding: 12px 30px; border-radius: 999px;
+        background: rgba(23,23,23,0.06); color: var(--ink);
+        font-size: 26px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;
         opacity: 0;
       }
       h1 {
-        margin-top: 20px; font-size: 96px; line-height: 1.0; font-weight: 900; letter-spacing: -2px;
+        margin-top: 22px; font-size: 92px; line-height: 1.0; font-weight: 900; letter-spacing: -2px;
         color: var(--ink); opacity: 0;
       }
       .subtitle {
-        margin-top: 14px; font-size: 34px; font-weight: 500; color: var(--muted); opacity: 0;
+        margin-top: 16px; font-size: 36px; font-weight: 500; color: var(--muted); opacity: 0;
       }
 
+      /* Benefits chips */
       .benefits {
-        position: absolute; left: 100px; right: 100px; bottom: 420px; z-index: 5;
-        display: flex; flex-direction: column; align-items: center; gap: 12px; opacity: 0;
+        position: absolute; left: 90px; right: 90px; bottom: 400px; z-index: 5;
+        display: flex; flex-direction: column; align-items: center; gap: 14px; opacity: 0;
       }
       .chip {
-        padding: 14px 28px; border-radius: 999px; font-size: 30px; font-weight: 600;
-        color: var(--ink); background: rgba(255,255,255,0.7);
+        padding: 14px 30px; border-radius: 999px; font-size: 30px; font-weight: 600;
+        color: var(--ink); background: rgba(255,255,255,0.72);
         border: 1px solid rgba(0,0,0,0.06);
         box-shadow: 0 6px 18px rgba(0,0,0,0.06);
         opacity: 0; transform: translateY(20px);
       }
 
+      /* Offer block */
       .offer {
-        position: absolute; left: 100px; right: 100px; bottom: 150px; z-index: 5;
+        position: absolute; left: 90px; right: 90px; bottom: 140px; z-index: 5;
         display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0;
       }
       .old-price { font-size: 38px; font-weight: 600; color: var(--muted); text-decoration: line-through; }
       .price-row { display: flex; align-items: center; gap: 18px; }
       .price-new {
-        font-size: 132px; line-height: 1; font-weight: 900; color: var(--ink);
+        font-size: 128px; line-height: 1; font-weight: 900; color: var(--ink);
       }
       .off {
         padding: 10px 20px; border-radius: 14px; background: #ff4d3d; color: #fff;
@@ -106,15 +139,15 @@
         box-shadow: 0 8px 20px rgba(255,77,61,0.25);
       }
       .cta {
-        margin-top: 16px; padding: 24px 56px; border-radius: 999px;
+        margin-top: 18px; padding: 24px 58px; border-radius: 999px;
         background: var(--ink); color: #fff;
         font-size: 42px; font-weight: 800; letter-spacing: 0.3px;
         box-shadow: 0 14px 34px rgba(0,0,0,0.22);
       }
 
       .grain {
-        position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0.05; mix-blend-mode: multiply;
-        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+        position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0.04; mix-blend-mode: multiply;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
       }
       .progress {
         position: absolute; bottom: 0; left: 0; height: 6px; width: 0%; z-index: 7;
@@ -124,15 +157,22 @@
   </head>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="1080" data-height="1920">
-      <div class="wall"></div>
-      <div class="wall-glow"></div>
+      <div class="backdrop"></div>
+      <div class="vignette"></div>
       <div class="surface"></div>
+      <div class="veins"></div>
 
       <div class="shadow" id="sh"></div>
 
-      <div class="product-wrap">
+      <div class="reflection-wrap" id="reflectionWrap">
+        <img id="reflection" class="reflection" src="img/product.png" alt="" />
+      </div>
+
+      <div class="product-wrap" id="productWrap">
         <img id="product" class="product" src="img/product.png" alt="{{PRODUCT_NAME}}" />
       </div>
+
+      <div class="sweep" id="sweep"></div>
 
       <div class="top">
         <span class="badge" id="badge">NUEVO LANZAMIENTO</span>
@@ -166,13 +206,19 @@
       window.__timelines = window.__timelines || {};
       const tl = gsap.timeline({ paused: true });
 
-      // Product entry
-      tl.fromTo('#product', { opacity: 0, scale: 0.9, y: 40 }, { opacity: 1, scale: 1, y: 0, duration: 1.0, ease: 'power3.out' }, 0.3);
+      // Product + reflection + shadow entry
+      tl.fromTo('#product', { opacity: 0, scale: 0.92, y: 50 }, { opacity: 1, scale: 1, y: 0, duration: 1.0, ease: 'power3.out' }, 0.3);
+      tl.fromTo('#reflectionWrap', { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power2.out' }, 0.4);
       tl.fromTo('#sh', { opacity: 0, scaleX: 0.5 }, { opacity: 1, scaleX: 1, duration: 1.0, ease: 'power3.out' }, 0.3);
 
-      // Subtle continuous zoom on product for life
-      tl.fromTo('#product', { scale: 1, y: 0 }, { scale: 1.06, y: -6, duration: 12, ease: 'none' }, 1.4);
-      tl.fromTo('#sh', { scaleX: 1 }, { scaleX: 0.92, duration: 12, ease: 'none' }, 1.4);
+      // Slow continuous camera zoom on product stage
+      tl.fromTo('#product', { scale: 1, y: 0 }, { scale: 1.12, y: -10, duration: 12, ease: 'none' }, 1.4);
+      tl.fromTo('#reflection', { scale: 1, y: 0 }, { scale: 1.12, y: -10, duration: 12, ease: 'none' }, 1.4);
+      tl.fromTo('#sh', { scaleX: 1 }, { scaleX: 0.88, duration: 12, ease: 'none' }, 1.4);
+
+      // Light sweep across product
+      tl.fromTo('#sweep', { opacity: 0, x: -320 }, { opacity: 1, x: 1180, duration: 1.1, ease: 'power2.inOut' }, 1.6);
+      tl.to('#sweep', { opacity: 0, duration: 0.25 }, 2.55);
 
       // Hook text
       tl.fromTo('#badge', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0.15);
