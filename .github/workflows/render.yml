@@ -142,7 +142,8 @@ jobs:
           tpl = (os.environ.get('TEMPLATE') or 'blender').strip()
           # download photo
           pathlib.Path('img').mkdir(parents=True, exist_ok=True)
-          urllib.request.urlretrieve(url, 'img/product.jpg')
+          import subprocess
+          subprocess.run(['curl','-sL','-A','curl/8.0','-o','img/product.jpg',url], check=True)
           # install rembg if needed
           try:
               subprocess.run(['rembg','--version'], check=True, capture_output=True)
