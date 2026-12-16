@@ -20,7 +20,7 @@ on:
         required: false
         type: string
       template:
-        description: 'Plantilla (blender, fashion, food, tech, beauty, official-tiktok-follow, official-stat, studio-podium)'
+        description: 'Plantilla (blender, fashion, food, tech, beauty, official-tiktok-follow, official-stat, studio-podium, clean-studio)'
         required: false
         type: string
       duration:
