@@ -1,4 +1,4 @@
-name: Render Demo (WebGPU + Brave)
+name: Render Demo (WebGPU + Chrome)
 
 on:
   workflow_dispatch:
@@ -21,21 +21,21 @@ jobs:
         with:
           ffmpeg-version: release
 
-      - name: Install Brave
+      - name: Install Chrome
         run: |
           sudo apt-get update
           sudo apt-get install -y curl gnupg
-          curl -fsSL https://brave-browser-apt-release.s3.brave.com/brave-browser-apt-release.s3.brave.com.gpg.key \
-            | sudo gpg --dearmor -o /usr/share/keyrings/brave-browser-archive-keyring.gpg
-          echo "deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" \
-            | sudo tee /etc/apt/sources.list.d/brave-browser-release.list
+          curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+            | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" \
+            | sudo tee /etc/apt/sources.list.d/google-chrome.list
           sudo apt-get update
-          sudo apt-get install -y brave-browser
-          echo "BRAVE=$(which brave-browser)"
+          sudo apt-get install -y google-chrome-stable
+          echo "CHROME=$(which google-chrome-stable)"
 
       - name: Render demo (WebGPU Plasma)
         env:
-          PRODUCER_HEADLESS_SHELL_PATH: /usr/bin/brave-browser
+          PRODUCER_HEADLESS_SHELL_PATH: /usr/bin/google-chrome-stable
           PRODUCER_ALLOW_SOFTWARE_WEBGPU: "true"
           PRODUCER_BROWSER_GPU_MODE: software
         run: |
