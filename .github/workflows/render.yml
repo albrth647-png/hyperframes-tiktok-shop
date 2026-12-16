@@ -27,6 +27,10 @@ on:
         description: 'Duracion en segundos'
         required: false
         type: string
+      photo_url:
+        description: 'URL de la foto del producto (opcional)'
+        required: false
+        type: string
       jobs:
         description: 'JSON array de videos para render en paralelo (opcional)'
         required: false
@@ -48,6 +52,7 @@ jobs:
           PRODUCT_PRICE: ${{ inputs.product_price }}
           TEMPLATE: ${{ inputs.template }}
           DURATION: ${{ inputs.duration }}
+          PHOTO_URL: ${{ inputs.photo_url }}
         run: |
           python3 - <<'PY'
           import json, os
@@ -64,9 +69,10 @@ jobs:
               'video_id': os.environ.get('VIDEO_ID') or '',
               'voice_text': os.environ.get('VOICE_TEXT') or '',
               'product_name': os.environ.get('PRODUCT_NAME') or '',
-              'product_price': os.environ.get('PRODUCT_PRICE') or '',
-              'template': os.environ.get('TEMPLATE') or 'blender',
-              'duration': os.environ.get('DURATION') or '12',
+                        'product_price': os.environ.get('PRODUCT_PRICE') or '',
+          'template': os.environ.get('TEMPLATE') or 'blender',
+          'duration': os.environ.get('DURATION') or '12',
+          'photo_url': os.environ.get('PHOTO_URL') or '',
           }
           if not items:
               items = [single]
@@ -77,9 +83,10 @@ jobs:
                   'video_id': str(it.get('video_id') or ''),
                   'voice_text': str(it.get('voice_text') or ''),
                   'product_name': str(it.get('product_name') or ''),
-                  'product_price': str(it.get('product_price') or ''),
-                  'template': str(it.get('template') or 'blender'),
-                  'duration': str(it.get('duration') or '12'),
+                                'product_price': str(it.get('product_price') or ''),
+              'template': str(it.get('template') or 'blender'),
+              'duration': str(it.get('duration') or '12'),
+              'photo_url': str(it.get('photo_url') or ''),
               })
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
               f.write('matrix=' + json.dumps({'include': clean}) + '\n')
@@ -95,6 +102,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       VIDEO_FILE: ${{ matrix.video_id || 'video' }}.mp4
+      PHOTO_URL: ${{ matrix.photo_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -118,6 +126,36 @@ jobs:
               text = open('voice.txt').read()
           with open('voice.txt', 'w', encoding='utf-8') as f:
               f.write(text)
+          PY
+
+      - name: Cut out product photo (optional)
+        env:
+          TEMPLATE: ${{ matrix.template }}
+          PHOTO_URL: ${{ matrix.photo_url }}
+        run: |
+          python3 - <<'PY'
+          import os, subprocess, pathlib, urllib.request
+          url = (os.environ.get('PHOTO_URL') or '').strip()
+          if not url:
+              print('no photo_url, using committed product.png')
+              raise SystemExit(0)
+          tpl = (os.environ.get('TEMPLATE') or 'blender').strip()
+          # download photo
+          pathlib.Path('img').mkdir(parents=True, exist_ok=True)
+          urllib.request.urlretrieve(url, 'img/product.jpg')
+          # install rembg if needed
+          try:
+              subprocess.run(['rembg','--version'], check=True, capture_output=True)
+          except Exception:
+              subprocess.run(['pip','install','--quiet','rembg[cpu,cli]'], check=True)
+          pathlib.Path('out').mkdir(parents=True, exist_ok=True)
+          subprocess.run(['rembg','i','-m','u2net','-a','img/product.jpg','out/product.png'], check=True)
+          # place cutout where templates expect it
+          pathlib.Path('templates', tpl, 'img').mkdir(parents=True, exist_ok=True)
+          import shutil
+          shutil.copy2('out/product.png', 'img/product.png')
+          shutil.copy2('out/product.png', pathlib.Path('templates', tpl, 'img', 'product.png'))
+          print('cutout done for', tpl)
           PY
 
       - name: Prepare composition
