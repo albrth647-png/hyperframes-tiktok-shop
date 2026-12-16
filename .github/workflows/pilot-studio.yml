@@ -58,7 +58,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install rembg
-        run: pip install --quiet rembg onnxruntime
+        run: pip install --quiet "rembg[cpu,cli]"
 
       - name: Cut out product
         run: |
