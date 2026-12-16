@@ -1,0 +1,48 @@
+name: Render Demo (WebGPU + Brave)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install FFmpeg
+        uses: FedericoCarboni/setup-ffmpeg@v3
+        with:
+          ffmpeg-version: release
+
+      - name: Install Brave
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl gnupg
+          curl -fsSL https://brave-browser-apt-release.s3.brave.com/brave-browser-apt-release.s3.brave.com.gpg.key \
+            | sudo gpg --dearmor -o /usr/share/keyrings/brave-browser-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" \
+            | sudo tee /etc/apt/sources.list.d/brave-browser-release.list
+          sudo apt-get update
+          sudo apt-get install -y brave-browser
+          echo "BRAVE=$(which brave-browser)"
+
+      - name: Render demo (WebGPU Plasma)
+        env:
+          PRODUCER_HEADLESS_SHELL_PATH: /usr/bin/brave-browser
+          PRODUCER_ALLOW_SOFTWARE_WEBGPU: "true"
+          PRODUCER_BROWSER_GPU_MODE: software
+        run: |
+          time npx --yes hyperframes@0.10.44 render demo --output out/demo.mp4
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-mp4
+          path: out/demo.mp4
