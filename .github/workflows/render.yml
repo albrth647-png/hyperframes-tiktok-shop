@@ -24,7 +24,7 @@ on:
         required: false
         type: string
       duration:
-        description: 'Duracion en segundos (15, 24, 30, 60)'
+        description: 'Duracion en segundos'
         required: false
         type: string
 
@@ -61,6 +61,36 @@ jobs:
               f.write(text)
           PY
 
+      - name: Prepare composition
+        env:
+          TEMPLATE: ${{ inputs.template }}
+          PRODUCT_NAME: ${{ inputs.product_name }}
+          PRODUCT_PRICE: ${{ inputs.product_price }}
+          DURATION: ${{ inputs.duration }}
+        run: |
+          python3 - <<'PY'
+          import os, html, shutil, pathlib
+          tpl = (os.environ.get('TEMPLATE') or 'blender').strip()
+          if not os.path.isdir(os.path.join('templates', tpl)):
+              tpl = 'blender'
+          try:
+              duration = int(float(os.environ.get('DURATION') or 12))
+          except Exception:
+              duration = 12
+          work = pathlib.Path('work')
+          if work.exists():
+              shutil.rmtree(work)
+          work.mkdir()
+          src = pathlib.Path('templates') / tpl / 'index.html'
+          text = src.read_text(encoding='utf-8')
+          text = text.replace('{{PRODUCT_NAME}}', html.escape(os.environ.get('PRODUCT_NAME') or 'Producto'))
+          text = text.replace('{{PRODUCT_PRICE}}', html.escape(os.environ.get('PRODUCT_PRICE') or ''))
+          text = text.replace('{{DURATION}}', str(duration))
+          (work / 'index.html').write_text(text, encoding='utf-8')
+          shutil.copytree('img', work / 'img')
+          print('template:', tpl, 'duration:', duration)
+          PY
+
       - name: Progress 20%
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
@@ -90,7 +120,7 @@ jobs:
           async def main():
               text = open('voice.txt').read()
               c = edge_tts.Communicate(text, 'es-AR-TomasNeural')
-              await c.save('voice.mp3')
+              await c.save('work/voice.mp3')
           asyncio.run(main())
           PY
 
@@ -116,7 +146,7 @@ jobs:
           PY
 
       - name: Render video
-        run: npx --yes hyperframes@latest render --output out/${{ env.VIDEO_FILE }}
+        run: npx --yes hyperframes@0.10.44 render work --output out/${{ env.VIDEO_FILE }}
 
       - name: Progress 70%
         env:
