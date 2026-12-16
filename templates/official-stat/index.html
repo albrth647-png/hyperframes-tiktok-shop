@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>{{PRODUCT_NAME}} - Stat</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { background: #0a0a0c; overflow: hidden; }
+      body { width: 1080px; height: 1920px; font-family: Inter, -apple-system, system-ui, sans-serif; }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #0a0a0c; }
+      .bgimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.62), rgba(0,0,0,0.30) 40%, rgba(0,0,0,0.80)); }
+
+      #mk-ps-group { position: absolute; left: 90px; right: 90px; top: 50%; transform: translateY(-50%); color: #f5f5f7; text-align: center; }
+      #mk-ps-num { font-weight: 700; font-size: 230px; line-height: 1; letter-spacing: -0.03em; color: #f5f5f7; font-variant-numeric: tabular-nums; }
+      #mk-ps-label { margin-top: 18px; font-weight: 600; font-size: 46px; color: #f5f5f7; }
+      #mk-ps-track { position: relative; margin: 34px auto 0; height: 8px; width: 720px; max-width: 100%; border-radius: 4px; background: rgba(245,245,247,0.18); overflow: hidden; }
+      #mk-ps-fill { position: absolute; inset: 0; border-radius: 4px; background: #7d5cff; transform-origin: left center; }
+      #mk-ps-caption { margin-top: 26px; font-weight: 500; font-size: 34px; color: #a1a1a6; }
+      .price-pill { display: inline-block; margin-top: 56px; padding: 26px 64px; border-radius: 999px; font-size: 74px; font-weight: 800; color: #111; background: #facc15; box-shadow: 0 18px 50px rgba(250,204,21,0.45); }
+
+      .grain { position: absolute; inset: 0; pointer-events: none; opacity: 0.12; mix-blend-mode: overlay;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
+      .progress { position: absolute; bottom: 0; left: 0; height: 10px; width: 0%; background: linear-gradient(90deg,#facc15,#ec4899,#7b3ff2); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="1080" data-height="1920">
+      <img class="bgimg" id="bg" src="img/charge.jpg" alt="" />
+      <div class="shade"></div>
+
+      <div id="mk-ps-group">
+        <div id="mk-ps-num">0</div>
+        <div id="mk-ps-label">{{PRODUCT_NAME}}</div>
+        <div id="mk-ps-track"><div id="mk-ps-fill"></div></div>
+        <div id="mk-ps-caption">Calidad garantizada</div>
+        <div><span class="price-pill" id="price">{{PRODUCT_PRICE}}</span></div>
+      </div>
+
+      <div class="grain"></div>
+      <div class="progress" id="bar"></div>
+
+      <audio id="voice" src="voice.mp3" data-start="0" data-duration="{{DURATION}}" data-track-index="2"></audio>
+    </div>
+
+    <script>
+      (function () {
+        const TOTAL = Number("{{DURATION}}") || 6;
+        const DUR = 6;
+        window.__timelines = window.__timelines || {};
+
+        const root = document.getElementById('root');
+        const group = document.getElementById('mk-ps-group');
+        const num = document.getElementById('mk-ps-num');
+        const fill = document.getElementById('mk-ps-fill');
+
+        const tl = gsap.timeline({ paused: true });
+
+        tl.fromTo('#bg', { scale: 1.08 }, { scale: 1.18, duration: DUR, ease: 'none' }, 0);
+        gsap.set(group, { opacity: 0, y: 28 });
+        tl.to(group, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 0.3);
+
+        const st = { v: 0 };
+        gsap.set(fill, { scaleX: 0 });
+        tl.to(st, {
+          v: 100,
+          duration: 1.6,
+          ease: 'power2.out',
+          onUpdate: function () { num.textContent = Math.round(st.v) + '%'; },
+        }, 0.5);
+        tl.to(fill, { scaleX: 1, duration: 1.6, ease: 'power2.out' }, 0.5);
+        tl.fromTo('#price', { scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: 'back.out(1.7)' }, 1.1);
+
+        tl.to(group, { opacity: 0, y: -20, duration: 0.4, ease: 'power2.in' }, DUR - 0.7);
+
+        tl.to('#bar', { width: '100%', duration: DUR, ease: 'none' }, 0);
+        if (TOTAL !== DUR) tl.timeScale(DUR / TOTAL);
+
+        window.__timelines.main = tl;
+      })();
+    </script>
+  </body>
+</html>
