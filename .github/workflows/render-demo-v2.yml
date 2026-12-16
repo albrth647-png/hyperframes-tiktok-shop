@@ -1,0 +1,40 @@
+name: Render Demo v2 (fotos + voz)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  demo-v2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install FFmpeg
+        uses: FedericoCarboni/setup-ffmpeg@v3
+        with:
+          ffmpeg-version: release
+
+      - name: Generate voice (Edge TTS)
+        env:
+          VOICE_TEXT: "¿Sin tiempo para desayunar? Esta licuadora portátil lo hace en treinta segundos. Recargable, se lava sola y cabe en tu bolso. Solo diecinueve con noventa y nueve. Toca el carrito."
+        run: |
+          pip install --quiet edge-tts
+          edge-tts --voice es-AR-TomasNeural --text "$VOICE_TEXT" --write-media demo-v2/voice.mp3
+          ls -la demo-v2/voice.mp3
+
+      - name: Render demo v2
+        run: |
+          time npx --yes hyperframes@0.10.44 render demo-v2 --output out/demo-v2.mp4
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-v2-mp4
+          path: out/demo-v2.mp4
