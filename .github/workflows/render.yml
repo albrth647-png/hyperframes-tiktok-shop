@@ -20,20 +20,81 @@ on:
         required: false
         type: string
       template:
-        description: 'Plantilla (blender, fashion, food, tech, beauty)'
+        description: 'Plantilla (blender, fashion, food, tech, beauty, official-tiktok-follow, official-stat)'
         required: false
         type: string
       duration:
         description: 'Duracion en segundos'
         required: false
         type: string
+      jobs:
+        description: 'JSON array de videos para render en paralelo (opcional)'
+        required: false
+        type: string
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+    steps:
+      - name: Build matrix
+        id: set
+        env:
+          JOBS: ${{ inputs.jobs }}
+          VIDEO_ID: ${{ inputs.video_id }}
+          VOICE_TEXT: ${{ inputs.voice_text }}
+          PRODUCT_NAME: ${{ inputs.product_name }}
+          PRODUCT_PRICE: ${{ inputs.product_price }}
+          TEMPLATE: ${{ inputs.template }}
+          DURATION: ${{ inputs.duration }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          raw = (os.environ.get('JOBS') or '').strip()
+          items = []
+          if raw:
+              try:
+                  parsed = json.loads(raw)
+                  if isinstance(parsed, list):
+                      items = [x for x in parsed if isinstance(x, dict)]
+              except Exception:
+                  items = []
+          single = {
+              'video_id': os.environ.get('VIDEO_ID') or '',
+              'voice_text': os.environ.get('VOICE_TEXT') or '',
+              'product_name': os.environ.get('PRODUCT_NAME') or '',
+              'product_price': os.environ.get('PRODUCT_PRICE') or '',
+              'template': os.environ.get('TEMPLATE') or 'blender',
+              'duration': os.environ.get('DURATION') or '12',
+          }
+          if not items:
+              items = [single]
+          items = items[:10]
+          clean = []
+          for it in items:
+              clean.append({
+                  'video_id': str(it.get('video_id') or ''),
+                  'voice_text': str(it.get('voice_text') or ''),
+                  'product_name': str(it.get('product_name') or ''),
+                  'product_price': str(it.get('product_price') or ''),
+                  'template': str(it.get('template') or 'blender'),
+                  'duration': str(it.get('duration') or '12'),
+              })
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write('matrix=' + json.dumps({'include': clean}) + '\n')
+          PY
+
   render:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      VIDEO_FILE: ${{ inputs.video_id || 'video' }}.mp4
+      VIDEO_FILE: ${{ matrix.video_id || 'video' }}.mp4
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,7 +109,7 @@ jobs:
 
       - name: Write voice text
         env:
-          VOICE_TEXT: ${{ inputs.voice_text }}
+          VOICE_TEXT: ${{ matrix.voice_text }}
         run: |
           python3 - <<'PY'
           import os
@@ -61,10 +122,10 @@ jobs:
 
       - name: Prepare composition
         env:
-          TEMPLATE: ${{ inputs.template }}
-          PRODUCT_NAME: ${{ inputs.product_name }}
-          PRODUCT_PRICE: ${{ inputs.product_price }}
-          DURATION: ${{ inputs.duration }}
+          TEMPLATE: ${{ matrix.template }}
+          PRODUCT_NAME: ${{ matrix.product_name }}
+          PRODUCT_PRICE: ${{ matrix.product_price }}
+          DURATION: ${{ matrix.duration }}
         run: |
           python3 - <<'PY'
           import os, html, shutil, pathlib
@@ -93,7 +154,7 @@ jobs:
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
           WORKER_URL: https://gat.relvidra.workers.dev
-          VIDEO_ID: ${{ inputs.video_id }}
+          VIDEO_ID: ${{ matrix.video_id }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
@@ -126,7 +187,7 @@ jobs:
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
           WORKER_URL: https://gat.relvidra.workers.dev
-          VIDEO_ID: ${{ inputs.video_id }}
+          VIDEO_ID: ${{ matrix.video_id }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
@@ -150,7 +211,7 @@ jobs:
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
           WORKER_URL: https://gat.relvidra.workers.dev
-          VIDEO_ID: ${{ inputs.video_id }}
+          VIDEO_ID: ${{ matrix.video_id }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
@@ -170,7 +231,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: video-mp4
+          name: video-mp4-${{ matrix.video_id || 'single' }}
           path: out/${{ env.VIDEO_FILE }}
 
       - name: Install rclone
@@ -192,7 +253,7 @@ jobs:
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
           WORKER_URL: https://gat.relvidra.workers.dev
-          VIDEO_ID: ${{ inputs.video_id }}
+          VIDEO_ID: ${{ matrix.video_id }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
@@ -213,7 +274,7 @@ jobs:
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
           WORKER_URL: https://gat.relvidra.workers.dev
-          VIDEO_ID: ${{ inputs.video_id }}
+          VIDEO_ID: ${{ matrix.video_id }}
           DRIVE_LINK: ${{ env.DRIVE_LINK }}
         run: |
           python3 - <<'PY'
@@ -237,7 +298,7 @@ jobs:
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
           WORKER_URL: https://gat.relvidra.workers.dev
-          VIDEO_ID: ${{ inputs.video_id }}
+          VIDEO_ID: ${{ matrix.video_id }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
