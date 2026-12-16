@@ -75,6 +75,8 @@ jobs:
     needs: [scene, cutout]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     env:
       VIDEO_FILE: studio-podium-test.mp4
     steps:
@@ -179,3 +181,15 @@ jobs:
         with:
           name: studio-test-video
           path: out/${{ env.VIDEO_FILE }}
+
+      - name: Commit generated assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add templates/studio-podium/img/bg-studio.mp4 templates/studio-podium/img/product.png
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Add studio-podium base scene and product cutout"
+            git push
+          fi
