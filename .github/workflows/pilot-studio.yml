@@ -63,7 +63,7 @@ jobs:
       - name: Cut out product
         run: |
           mkdir -p out
-          rembg i img/product.jpg out/product.png
+          rembg i -m u2net img/product.jpg out/product.png
 
       - name: Upload cutout artifact
         uses: actions/upload-artifact@v4
