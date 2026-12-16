@@ -147,6 +147,11 @@ jobs:
           text = text.replace('{{DURATION}}', str(duration))
           (work / 'index.html').write_text(text, encoding='utf-8')
           shutil.copytree('img', work / 'img')
+          tpl_img = src.parent / 'img'
+          if tpl_img.is_dir():
+              for item in tpl_img.iterdir():
+                  if item.is_file():
+                      shutil.copy2(item, work / 'img' / item.name)
           print('template:', tpl, 'duration:', duration)
           PY
 

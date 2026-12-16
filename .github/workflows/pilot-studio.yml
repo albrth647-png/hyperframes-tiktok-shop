@@ -1,0 +1,181 @@
+name: Pilot Studio Podium
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: 'Duracion del video de prueba (s)'
+        required: false
+        default: '12'
+      product_name:
+        description: 'Nombre del producto'
+        required: false
+        default: 'Botella Blender'
+      product_price:
+        description: 'Precio'
+        required: false
+        default: '$29.99'
+      voice_text:
+        description: 'Texto de voz (opcional)'
+        required: false
+        default: 'Conoce la nueva botella blender. Prepara tus smoothies en segundos, donde quieras y cuando quieras. Calidad premium, facil de usar y cabe en tu bolso.'
+
+jobs:
+  scene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Render 3D scene
+        run: npx --yes hyperframes@0.10.44 render scenes/studio-podium --output out/studio-podium.mp4 --quality looks
+
+      - name: Upload scene artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bg-studio
+          path: out/studio-podium.mp4
+
+  cutout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install rembg
+        run: pip install --quiet rembg onnxruntime
+
+      - name: Cut out product
+        run: |
+          mkdir -p out
+          rembg i img/product.jpg out/product.png
+
+      - name: Upload cutout artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: product-cutout
+          path: out/product.png
+
+  render:
+    needs: [scene, cutout]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VIDEO_FILE: studio-podium-test.mp4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Download scene artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: bg-studio
+          path: templates/studio-podium/img
+
+      - name: Download cutout artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: product-cutout
+          path: templates/studio-podium/img
+
+      - name: Ensure template img dir
+        run: mkdir -p templates/studio-podium/img work
+
+      - name: Rename artifacts
+        run: |
+          cd templates/studio-podium/img
+          ls -la
+          if [ -f studio-podium.mp4 ]; then mv studio-podium.mp4 bg-studio.mp4; fi
+          if [ -f product.png ]; then echo ok; fi
+
+      - name: Write voice text
+        env:
+          VOICE_TEXT: ${{ inputs.voice_text }}
+        run: |
+          python3 - <<'PY'
+          import os
+          text = os.environ.get('VOICE_TEXT', '').strip()
+          if not text:
+              text = open('voice.txt').read()
+          with open('voice.txt', 'w', encoding='utf-8') as f:
+              f.write(text)
+          PY
+
+      - name: Prepare composition
+        env:
+          TEMPLATE: studio-podium
+          PRODUCT_NAME: ${{ inputs.product_name }}
+          PRODUCT_PRICE: ${{ inputs.product_price }}
+          DURATION: ${{ inputs.duration }}
+        run: |
+          python3 - <<'PY'
+          import os, html, shutil, pathlib
+          tpl = 'studio-podium'
+          if not os.path.isdir(os.path.join('templates', tpl)):
+              raise SystemExit('template missing')
+          try:
+              duration = int(float(os.environ.get('DURATION') or 12))
+          except Exception:
+              duration = 12
+          work = pathlib.Path('work')
+          if work.exists():
+              shutil.rmtree(work)
+          work.mkdir()
+          src = pathlib.Path('templates') / tpl / 'index.html'
+          text = src.read_text(encoding='utf-8')
+          text = text.replace('{{PRODUCT_NAME}}', html.escape(os.environ.get('PRODUCT_NAME') or 'Producto'))
+          text = text.replace('{{PRODUCT_PRICE}}', html.escape(os.environ.get('PRODUCT_PRICE') or ''))
+          text = text.replace('{{DURATION}}', str(duration))
+          (work / 'index.html').write_text(text, encoding='utf-8')
+          shutil.copytree('img', work / 'img')
+          tpl_img = src.parent / 'img'
+          if tpl_img.is_dir():
+              for item in tpl_img.iterdir():
+                  if item.is_file():
+                      shutil.copy2(item, work / 'img' / item.name)
+          print('template:', tpl, 'duration:', duration)
+          PY
+
+      - name: Generate voice
+        run: |
+          pip install --quiet edge-tts
+          python3 - <<'PY'
+          import edge_tts, asyncio
+          async def main():
+              text = open('voice.txt').read()
+              c = edge_tts.Communicate(text, 'es-AR-TomasNeural')
+              await c.save('work/voice.mp3')
+          asyncio.run(main())
+          PY
+
+      - name: Render video
+        run: npx --yes hyperframes@0.10.44 render work --output out/${{ env.VIDEO_FILE }}
+
+      - name: Upload test video
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-test-video
+          path: out/${{ env.VIDEO_FILE }}
