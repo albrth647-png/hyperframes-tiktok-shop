@@ -19,6 +19,14 @@ on:
         description: 'Precio'
         required: false
         type: string
+      template:
+        description: 'Plantilla (blender, fashion, food, tech, beauty)'
+        required: false
+        type: string
+      duration:
+        description: 'Duracion en segundos (15, 24, 30, 60)'
+        required: false
+        type: string
 
 jobs:
   render:
@@ -56,7 +64,7 @@ jobs:
       - name: Progress 20%
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
-          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          WORKER_URL: https://gat.relvidra.workers.dev
           VIDEO_ID: ${{ inputs.video_id }}
         run: |
           python3 - <<'PY'
@@ -89,7 +97,7 @@ jobs:
       - name: Progress 35%
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
-          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          WORKER_URL: https://gat.relvidra.workers.dev
           VIDEO_ID: ${{ inputs.video_id }}
         run: |
           python3 - <<'PY'
@@ -113,7 +121,7 @@ jobs:
       - name: Progress 70%
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
-          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          WORKER_URL: https://gat.relvidra.workers.dev
           VIDEO_ID: ${{ inputs.video_id }}
         run: |
           python3 - <<'PY'
@@ -155,7 +163,7 @@ jobs:
       - name: Progress 95%
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
-          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          WORKER_URL: https://gat.relvidra.workers.dev
           VIDEO_ID: ${{ inputs.video_id }}
         run: |
           python3 - <<'PY'
@@ -176,7 +184,7 @@ jobs:
       - name: Callback Worker
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
-          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          WORKER_URL: https://gat.relvidra.workers.dev
           VIDEO_ID: ${{ inputs.video_id }}
           DRIVE_LINK: ${{ env.DRIVE_LINK }}
         run: |
@@ -198,7 +206,7 @@ jobs:
         if: failure()
         env:
           WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
-          WORKER_URL: https://saas-tiktok-api.relvidra.workers.dev
+          WORKER_URL: https://gat.relvidra.workers.dev
           VIDEO_ID: ${{ inputs.video_id }}
         run: |
           python3 - <<'PY'
