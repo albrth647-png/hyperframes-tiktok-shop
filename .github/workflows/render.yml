@@ -44,9 +44,7 @@ jobs:
           node-version: 22
 
       - name: Install FFmpeg
-        uses: FedericoCarboni/setup-ffmpeg@v3
-        with:
-          ffmpeg-version: release
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
       - name: Write voice text
         env:
