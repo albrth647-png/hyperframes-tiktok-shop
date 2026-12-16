@@ -1,0 +1,32 @@
+name: Render Demo Light (GSAP + CSS 3D)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  demo-light:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install FFmpeg
+        uses: FedericoCarboni/setup-ffmpeg@v3
+        with:
+          ffmpeg-version: release
+
+      - name: Render demo light
+        run: |
+          time npx --yes hyperframes@0.10.44 render demo-light --output out/demo-light.mp4
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-light-mp4
+          path: out/demo-light.mp4
