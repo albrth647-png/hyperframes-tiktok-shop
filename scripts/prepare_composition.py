@@ -355,6 +355,22 @@ music_cfg = {}
 if music_mood:
     music_cfg = {'mood': music_mood, 'volume': float(music_volume)}
 
+# Parsear URLs de fotos (igual que cutout_photo.py).
+url = (os.environ.get('PHOTO_URL') or '').strip()
+urls = []
+raw_urls = (os.environ.get('PHOTO_URLS') or '').strip()
+if raw_urls:
+    try:
+        parsed = json.loads(raw_urls)
+        if isinstance(parsed, list):
+            urls = [u for u in parsed if isinstance(u, str) and u.strip()]
+    except Exception:
+        pass
+if not url and urls:
+    url = urls[0].strip()
+if not urls and url:
+    urls = [url]
+
 variables = {
     'product_name': os.environ.get('PRODUCT_NAME') or 'Producto',
     'product_description': os.environ.get('PRODUCT_DESCRIPTION') or '',
