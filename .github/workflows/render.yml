@@ -607,7 +607,7 @@ jobs:
           # MusicTrack: musica de fondo generada.
           music_opts = options.get('musicTrack', {}) if isinstance(options.get('musicTrack'), dict) else {}
           music_mood = music_opts.get('mood')
-          if music_mood is not None and music_mood not in ('ambiente', 'calmado', 'energetico', 'epico'):
+          if music_mood is not None and music_mood not in ('energetico', 'elegante', 'divertido', 'relajado', 'tenso'):
               raise SystemExit('musicTrack.mood invalido')
           music_volume = music_opts.get('volume', 0.2)
           if isinstance(music_volume, bool) or not isinstance(music_volume, (int, float)) or music_volume < 0 or music_volume > 1:
@@ -963,7 +963,7 @@ jobs:
           if music_cfg.get('mood'):
               mood = music_cfg['mood']
               vol = float(music_cfg.get('volume', 0.2))
-              freq = {'ambiente': 220, 'calmado': 174, 'energetico': 330, 'epico': 196}.get(mood, 220)
+              freq = {'energetico': 330, 'elegante': 220, 'divertido': 277, 'relajado': 174, 'tenso': 146}.get(mood, 220)
               music_path = pathlib.Path('work/music.wav')
               gen = ['ffmpeg', '-y', '-f', 'lavfi', '-i', 'sine=frequency=' + str(freq) + ':duration=' + str(duration), '-af', 'tremolo=f=4:d=0.4,afade=t=in:st=0:d=0.5,afade=t=out:st=' + str(max(0, duration-1)) + ':d=1,volume=' + str(vol), str(music_path)]
               subprocess.run(gen, check=True, capture_output=True)
