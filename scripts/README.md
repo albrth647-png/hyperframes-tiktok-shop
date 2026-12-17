@@ -7,7 +7,7 @@ para facilitar pruebas, revision y reutilizacion.
 
 ## Estado
 
-- [ ] generate_voice.py (generacion de voz con edge-tts + WordBoundary)
+- [x] generate_voice.py (generacion de voz con edge-tts + WordBoundary)
 - [ ] generate_subtitles.py (ASS karaoke real)
 - [ ] cutout_photo.py (rembg + descarga de fotos)
 - [ ] prepare_composition.py (variables, beats, plantilla)
