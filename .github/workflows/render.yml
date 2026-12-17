@@ -297,7 +297,7 @@ jobs:
                   'filters': {'preset', 'intensity', 'contrast', 'brightness', 'saturation', 'vignette', 'grain'},
                   'photo': {'cutout', 'shadow', 'reflection'},
                   'scenes': set(), 'motion': set(), 'transitions': set(), 'musicTrack': set(),
-                  'sfx': set(), 'format': set(), 'brand': set(),
+                  'sfx': set(), 'format': {'aspect', 'resolution', 'fps'}, 'brand': set(),
               }
               for key, value in options.items():
                   if not isinstance(value, dict):
@@ -447,6 +447,19 @@ jobs:
               filter_parts.append('noise=alls=10:allf=t')
           filter_ffmpeg = ','.join(filter_parts)
 
+          # Formato: resolucion y fps (aspecto fijo 9:16 en las plantillas actuales).
+          format_opts = options.get('format', {}) if isinstance(options.get('format'), dict) else {}
+          format_aspect = format_opts.get('aspect', '9:16')
+          if format_aspect not in ('9:16',):
+              raise SystemExit('format.aspect invalido (solo 9:16 por ahora)')
+          format_resolution = format_opts.get('resolution', '1080p')
+          if format_resolution not in ('720p', '1080p', '1440p', '2k', '4k'):
+              raise SystemExit('format.resolution invalido')
+          format_fps = format_opts.get('fps', 30)
+          if isinstance(format_fps, bool) or not isinstance(format_fps, int) or format_fps not in (24, 30, 60):
+              raise SystemExit('format.fps invalido')
+          format_cfg = {'aspect': format_aspect, 'resolution': format_resolution, 'fps': format_fps}
+
           # Fondo y foto: solo clean-studio declara estas capacidades.
           if tpl == 'clean-studio':
               bg_opts = options.get('background')
@@ -516,6 +529,7 @@ jobs:
           render_config = {
               'duration': duration,
               'voice': voice_cfg,
+              'format': format_cfg,
               'subtitles': {
                   'enabled': sub_enabled,
                   'style': sub_style,
@@ -554,7 +568,7 @@ jobs:
               for item in tpl_img.iterdir():
                   if item.is_file():
                       shutil.copy2(item, work / 'img' / item.name)
-          print('template:', tpl, 'duration:', duration, 'options:', sorted(options.keys()), 'voice:', voice_cfg['voice'], 'filters:', filter_ffmpeg or 'none', 'subtitles:', sub_enabled)
+          print('template:', tpl, 'duration:', duration, 'options:', sorted(options.keys()), 'voice:', voice_cfg['voice'], 'filters:', filter_ffmpeg or 'none', 'subtitles:', sub_enabled, 'format:', format_cfg)
           PY
 
       - name: Progress 20%
@@ -737,7 +751,32 @@ jobs:
           PY
 
       - name: Render video
-        run: npx --yes hyperframes@0.10.44 render work --output out/raw-${{ env.VIDEO_FILE }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          cfg = {}
+          cfg_path = 'work/render_config.json'
+          if os.path.exists(cfg_path):
+              cfg = json.load(open(cfg_path, encoding='utf-8'))
+          fmt = cfg.get('format') or {}
+          resolution = str(fmt.get('resolution') or '1080p').lower()
+          fps = int(fmt.get('fps') or 30)
+          res_map = {
+              '720p': 'portrait',
+              '1080p': 'portrait',
+              '1440p': 'portrait-1440p',
+              '2k': 'portrait-1440p',
+              '4k': 'portrait-4k',
+          }
+          hyper_res = res_map.get(resolution, 'portrait')
+          video_file = os.environ.get('VIDEO_FILE') or 'video.mp4'
+          cmd = ['npx', '--yes', 'hyperframes@0.10.44', 'render', 'work',
+                 '--output', 'out/raw-' + video_file,
+                 '--resolution', hyper_res,
+                 '--fps', str(fps)]
+          print('render command:', ' '.join(cmd))
+          subprocess.run(cmd, check=True)
+          PY
 
       - name: Re-encode for compatibility
         run: |
