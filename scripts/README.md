@@ -8,10 +8,13 @@ para facilitar pruebas, revision y reutilizacion.
 ## Estado
 
 - [x] generate_voice.py (generacion de voz con edge-tts + WordBoundary)
-- [ ] generate_subtitles.py (ASS karaoke real)
-- [ ] cutout_photo.py (rembg + descarga de fotos)
-- [ ] prepare_composition.py (variables, beats, plantilla)
-- [ ] apply_filters.py (ffmpeg filtros, musica, sfx, marca)
+- [x] generate_subtitles.py (ASS karaoke real)
+- [x] cutout_photo.py (rembg + descarga de fotos)
+- [x] prepare_composition.py (variables, beats, plantilla)
+- [x] adjust_duration.py (ffprobe + 1.5s)
+- [x] reencode.py (ffmpeg re-encode)
+- [x] build_matrix.py (matrix de jobs)
+- [ ] apply_filters.py (ffmpeg filtros, musica, sfx, marca) — pendiente
 
 ## Regla
 
