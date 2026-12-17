@@ -227,6 +227,8 @@
         var off = document.getElementById('off');
         if (off && brand.discount) { off.textContent = String(brand.discount); }
       })();
+      const __MB = (window.__MUSIC_BEAT__ || 0.5);
+      function snap(t) { return Math.round(t / __MB) * __MB; }
       const tl = gsap.timeline({ paused: true });
 
       // Product + reflection + shadow entry
@@ -241,7 +243,7 @@
 
       // Light sweep across product
       tl.fromTo('#sweep', { opacity: 0, x: -320 }, { opacity: 1, x: 1180, duration: 1.1, ease: 'power2.inOut' }, 1.6);
-      tl.to('#sweep', { opacity: 0, duration: 0.25 }, 2.55);
+      tl.to('#sweep', { opacity: 0, duration: 0.25 }, snap(2.55));
 
       // Hook text
       tl.fromTo('#badge', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0.15);
