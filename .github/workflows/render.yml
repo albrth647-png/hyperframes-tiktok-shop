@@ -31,6 +31,34 @@ on:
         description: 'URL de la foto del producto (opcional)'
         required: false
         type: string
+      product_description:
+        description: 'Descripcion del producto (opcional)'
+        required: false
+        type: string
+      product_benefits:
+        description: 'JSON array de beneficios (opcional)'
+        required: false
+        type: string
+      product_photo_urls:
+        description: 'JSON array de URLs de fotos (opcional)'
+        required: false
+        type: string
+      style:
+        description: 'Estilo del guion: producto, promo o educativo (opcional)'
+        required: false
+        type: string
+      music:
+        description: 'Musica de fondo: true o false (opcional)'
+        required: false
+        type: string
+      srt_text:
+        description: 'Texto de subtitulos (opcional)'
+        required: false
+        type: string
+      options:
+        description: 'JSON de opciones de render (opcional)'
+        required: false
+        type: string
       jobs:
         description: 'JSON array de videos para render en paralelo (opcional)'
         required: false
@@ -53,6 +81,13 @@ jobs:
           TEMPLATE: ${{ inputs.template }}
           DURATION: ${{ inputs.duration }}
           PHOTO_URL: ${{ inputs.photo_url }}
+          PRODUCT_DESCRIPTION: ${{ inputs.product_description }}
+          PRODUCT_BENEFITS: ${{ inputs.product_benefits }}
+          PRODUCT_PHOTO_URLS: ${{ inputs.product_photo_urls }}
+          STYLE: ${{ inputs.style }}
+          MUSIC: ${{ inputs.music }}
+          SRT_TEXT: ${{ inputs.srt_text }}
+          OPTIONS: ${{ inputs.options }}
         run: |
           python3 - <<'PY'
           import json, os
@@ -69,24 +104,43 @@ jobs:
               'video_id': os.environ.get('VIDEO_ID') or '',
               'voice_text': os.environ.get('VOICE_TEXT') or '',
               'product_name': os.environ.get('PRODUCT_NAME') or '',
-                        'product_price': os.environ.get('PRODUCT_PRICE') or '',
-          'template': os.environ.get('TEMPLATE') or 'blender',
-          'duration': os.environ.get('DURATION') or '12',
-          'photo_url': os.environ.get('PHOTO_URL') or '',
+              'product_price': os.environ.get('PRODUCT_PRICE') or '',
+              'template': os.environ.get('TEMPLATE') or 'blender',
+              'duration': os.environ.get('DURATION') or '12',
+              'photo_url': os.environ.get('PHOTO_URL') or '',
+              'product_description': os.environ.get('PRODUCT_DESCRIPTION') or '',
+              'product_benefits': os.environ.get('PRODUCT_BENEFITS') or '',
+              'product_photo_urls': os.environ.get('PRODUCT_PHOTO_URLS') or '',
+              'style': os.environ.get('STYLE') or '',
+              'music': os.environ.get('MUSIC') or '',
+              'srt_text': os.environ.get('SRT_TEXT') or '',
+              'options': os.environ.get('OPTIONS') or '',
           }
           if not items:
               items = [single]
           items = items[:10]
+          defaults = single
           clean = []
           for it in items:
+              merged = dict(defaults)
+              for key, value in it.items():
+                  if value is not None and value != '':
+                      merged[key] = value
               clean.append({
-                  'video_id': str(it.get('video_id') or ''),
-                  'voice_text': str(it.get('voice_text') or ''),
-                  'product_name': str(it.get('product_name') or ''),
-                                'product_price': str(it.get('product_price') or ''),
-              'template': str(it.get('template') or 'blender'),
-              'duration': str(it.get('duration') or '12'),
-              'photo_url': str(it.get('photo_url') or ''),
+                  'video_id': str(merged.get('video_id') or ''),
+                  'voice_text': str(merged.get('voice_text') or ''),
+                  'product_name': str(merged.get('product_name') or ''),
+                  'product_price': str(merged.get('product_price') or ''),
+                  'template': str(merged.get('template') or 'blender'),
+                  'duration': str(merged.get('duration') or '12'),
+                  'photo_url': str(merged.get('photo_url') or ''),
+                  'product_description': str(merged.get('product_description') or ''),
+                  'product_benefits': str(merged.get('product_benefits') or ''),
+                  'product_photo_urls': str(merged.get('product_photo_urls') or ''),
+                  'style': str(merged.get('style') or ''),
+                  'music': str(merged.get('music') or ''),
+                  'srt_text': str(merged.get('srt_text') or ''),
+                  'options': str(merged.get('options') or ''),
               })
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
               f.write('matrix=' + json.dumps({'include': clean}) + '\n')
@@ -132,17 +186,37 @@ jobs:
         env:
           TEMPLATE: ${{ matrix.template }}
           PHOTO_URL: ${{ matrix.photo_url }}
+          PHOTO_URLS: ${{ matrix.product_photo_urls }}
         run: |
           python3 - <<'PY'
-          import os, subprocess, pathlib, urllib.request
+          import json, os, subprocess, pathlib, urllib.request
           url = (os.environ.get('PHOTO_URL') or '').strip()
+          urls = []
+          raw_urls = (os.environ.get('PHOTO_URLS') or '').strip()
+          if raw_urls:
+              try:
+                  parsed = json.loads(raw_urls)
+                  if isinstance(parsed, list):
+                      urls = [u for u in parsed if isinstance(u, str) and u.strip()]
+              except Exception:
+                  raise SystemExit('product_photo_urls no es JSON valido')
+          if not url and urls:
+              url = urls[0].strip()
           if not url:
               print('no photo_url, using committed product.png')
               raise SystemExit(0)
+          if urls:
+              allowed = (
+                  'https://raw.githubusercontent.com/',
+                  'https://drive.google.com/',
+                  'https://gat.relvidra.workers.dev/api/videos/photos/',
+              )
+              for candidate in urls:
+                  if not candidate.startswith(allowed):
+                      raise SystemExit(f'URL no permitida: {candidate}')
           tpl = (os.environ.get('TEMPLATE') or 'blender').strip()
           # download photo
           pathlib.Path('img').mkdir(parents=True, exist_ok=True)
-          import subprocess
           subprocess.run(['curl','-sL','-A','curl/8.0','-o','img/product.jpg',url], check=True)
           # install rembg if needed
           try:
@@ -165,9 +239,15 @@ jobs:
           PRODUCT_NAME: ${{ matrix.product_name }}
           PRODUCT_PRICE: ${{ matrix.product_price }}
           DURATION: ${{ matrix.duration }}
+          PRODUCT_DESCRIPTION: ${{ matrix.product_description }}
+          PRODUCT_BENEFITS: ${{ matrix.product_benefits }}
+          STYLE: ${{ matrix.style }}
+          MUSIC: ${{ matrix.music }}
+          SRT_TEXT: ${{ matrix.srt_text }}
+          OPTIONS: ${{ matrix.options }}
         run: |
           python3 - <<'PY'
-          import os, html, shutil, pathlib
+          import os, json, html, shutil, pathlib
           tpl = (os.environ.get('TEMPLATE') or 'blender').strip()
           if not os.path.isdir(os.path.join('templates', tpl)):
               tpl = 'blender'
@@ -175,23 +255,69 @@ jobs:
               duration = int(float(os.environ.get('DURATION') or 12))
           except Exception:
               duration = 12
+
+          # Valida options (fail closed) antes de preparar el render.
+          raw_options = (os.environ.get('OPTIONS') or '').strip()
+          options = {}
+          if raw_options:
+              try:
+                  options = json.loads(raw_options)
+              except Exception:
+                  raise SystemExit('options no es JSON valido')
+              if not isinstance(options, dict):
+                  raise SystemExit('options debe ser un objeto JSON')
+              allowed_keys = {
+                  'scenes', 'motion', 'transitions', 'text', 'subtitles', 'voice',
+                  'musicTrack', 'sfx', 'background', 'filters', 'photo', 'format', 'brand',
+              }
+              unknown = [k for k in options if k not in allowed_keys]
+              if unknown:
+                  raise SystemExit(f'options con claves no permitidas: {unknown}')
+              if len(json.dumps(options, ensure_ascii=False).encode('utf-8')) > 20480:
+                  raise SystemExit('options supera 20 KB')
+
+          try:
+              benefits = json.loads(os.environ.get('PRODUCT_BENEFITS') or '[]')
+              if not isinstance(benefits, list):
+                  benefits = []
+          except Exception:
+              benefits = []
+          benefits = [str(b) for b in benefits if isinstance(b, str)][:5]
+
+          variables = {
+              'product_name': os.environ.get('PRODUCT_NAME') or 'Producto',
+              'product_description': os.environ.get('PRODUCT_DESCRIPTION') or '',
+              'product_price': os.environ.get('PRODUCT_PRICE') or '',
+              'product_benefits': benefits,
+              'template': tpl,
+              'duration': duration,
+              'style': os.environ.get('STYLE') or 'producto',
+              'music': (os.environ.get('MUSIC') or 'true').strip().lower() != 'false',
+              'srt_text': os.environ.get('SRT_TEXT') or '',
+              'options': options,
+          }
+
           work = pathlib.Path('work')
           if work.exists():
               shutil.rmtree(work)
           work.mkdir()
           src = pathlib.Path('templates') / tpl / 'index.html'
           text = src.read_text(encoding='utf-8')
-          text = text.replace('{{PRODUCT_NAME}}', html.escape(os.environ.get('PRODUCT_NAME') or 'Producto'))
-          text = text.replace('{{PRODUCT_PRICE}}', html.escape(os.environ.get('PRODUCT_PRICE') or ''))
+          text = text.replace('{{PRODUCT_NAME}}', html.escape(variables['product_name']))
+          text = text.replace('{{PRODUCT_PRICE}}', html.escape(variables['product_price']))
+          text = text.replace('{{PRODUCT_DESCRIPTION}}', html.escape(variables['product_description']))
           text = text.replace('{{DURATION}}', str(duration))
+          safe_vars = json.dumps(variables, ensure_ascii=False).replace('</', '<\\/')
+          text = text.replace('</head>', '<script>window.__VIDEO_VARIABLES__ = ' + safe_vars + ';</script>\n</head>', 1)
           (work / 'index.html').write_text(text, encoding='utf-8')
+          (work / 'variables.json').write_text(json.dumps(variables, ensure_ascii=False, indent=2), encoding='utf-8')
           shutil.copytree('img', work / 'img')
           tpl_img = src.parent / 'img'
           if tpl_img.is_dir():
               for item in tpl_img.iterdir():
                   if item.is_file():
                       shutil.copy2(item, work / 'img' / item.name)
-          print('template:', tpl, 'duration:', duration)
+          print('template:', tpl, 'duration:', duration, 'options:', sorted(options.keys()))
           PY
 
       - name: Progress 20%
