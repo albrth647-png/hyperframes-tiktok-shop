@@ -735,39 +735,7 @@ jobs:
       - name: Generate voice
         run: |
           pip install --quiet edge-tts
-          python3 - <<'PY'
-          import asyncio, json, pathlib
-          import edge_tts
-          cfg = {}
-          cfg_path = pathlib.Path('work/render_config.json')
-          if cfg_path.exists():
-              cfg = json.loads(cfg_path.read_text(encoding='utf-8'))
-          voice_cfg = cfg.get('voice') or {}
-          if voice_cfg.get('enabled') is False:
-              print('voice disabled; skipping generation')
-              raise SystemExit(0)
-          text = open('voice.txt', encoding='utf-8').read()
-          voice_name = voice_cfg.get('voice') or 'es-AR-TomasNeural'
-          rate = voice_cfg.get('rate_str') or '+0%'
-          pitch = voice_cfg.get('pitch_str') or '+0Hz'
-          async def main():
-              c = edge_tts.Communicate(text, voice_name, rate=rate, pitch=pitch)
-              boundaries = []
-              with open('work/voice.mp3', 'wb') as f:
-                  async for chunk in c.stream():
-                      if chunk['type'] == 'audio':
-                          f.write(chunk['data'])
-                      elif chunk['type'] == 'WordBoundary':
-                          # offset y duration vienen en ticks de 100 ns.
-                          boundaries.append({
-                              'text': chunk.get('text', ''),
-                              'offset': chunk.get('offset', 0) / 10000000.0,
-                              'duration': chunk.get('duration', 0) / 10000000.0,
-                          })
-              pathlib.Path('work/word_boundaries.json').write_text(
-                  json.dumps(boundaries, ensure_ascii=False), encoding='utf-8')
-          asyncio.run(main())
-          PY
+          python3 scripts/generate_voice.py
 
       - name: Ajustar duracion a la voz
         run: |
