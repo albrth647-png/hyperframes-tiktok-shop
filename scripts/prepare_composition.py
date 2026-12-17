@@ -412,6 +412,10 @@ for _m in _re.finditer(r'(\d+)\n(\d{2}):(\d{2}):(\d{2}),(\d{3})\s*-->\s*(\d{2}):
     _beats.append({'start': _t(_m.group(2),_m.group(3),_m.group(4),_m.group(5)), 'end': _t(_m.group(6),_m.group(7),_m.group(8),_m.group(9)), 'text': _m.group(10).strip()})
 if _beats:
     head_extra += '<script>window.__BEATS__ = ' + json.dumps(_beats, ensure_ascii=False) + ';</script>\n'
+    # Beat grid: intervalo medio entre beats para alinear cortes de escena.
+    _intervals = [_beats[i+1]['start'] - _beats[i]['start'] for i in range(len(_beats)-1)]
+    _beat_interval = (sum(_intervals)/len(_intervals)) if _intervals else 0.5
+    head_extra += '<script>window.__BEAT_INTERVAL__ = ' + repr(round(_beat_interval, 4)) + ';</script>\n'
     (work / 'beats.json').write_text(json.dumps(_beats, ensure_ascii=False, indent=2), encoding='utf-8')
 if custom_css:
     head_extra += '<style id="custom-option-style">\n' + '\n'.join(custom_css) + '\n</style>\n'
