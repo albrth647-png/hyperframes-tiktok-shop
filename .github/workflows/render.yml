@@ -182,6 +182,14 @@ jobs:
               f.write(text)
           PY
 
+      - name: Cache pip y rembg
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.u2net
+          key: rembg-u2net-${{ runner.os }}
+
       - name: Cut out product photo (optional)
         env:
           TEMPLATE: ${{ matrix.template }}
@@ -234,6 +242,11 @@ jobs:
               shutil.copy2('img/product.jpg', 'img/product.png')
               shutil.copy2('img/product.jpg', pathlib.Path('templates', tpl, 'img', 'product.png'))
               print('cutout skipped; using original photo for', tpl)
+              for i, extra_url in enumerate(urls[1:], start=1):
+                  try:
+                      subprocess.run(['curl','-sL','-A','curl/8.0','-o', f'img/product_extra_{i}.jpg', extra_url], check=True)
+                  except Exception as e:
+                      print('extra photo failed:', i, e)
               raise SystemExit(0)
           # install rembg if needed
           try:
@@ -245,6 +258,13 @@ jobs:
           shutil.copy2('out/product.png', 'img/product.png')
           shutil.copy2('out/product.png', pathlib.Path('templates', tpl, 'img', 'product.png'))
           print('cutout done for', tpl)
+          # Descargar fotos adicionales (sin recorte) para rotar entre escenas.
+          for i, extra_url in enumerate(urls[1:], start=1):
+              try:
+                  subprocess.run(['curl','-sL','-A','curl/8.0','-o', f'img/product_extra_{i}.jpg', extra_url], check=True)
+                  print('extra photo downloaded:', i)
+              except Exception as e:
+                  print('extra photo failed:', i, e)
           PY
 
       - name: Prepare composition
@@ -621,6 +641,9 @@ jobs:
               'product_description': os.environ.get('PRODUCT_DESCRIPTION') or '',
               'product_price': os.environ.get('PRODUCT_PRICE') or '',
               'product_benefits': benefits,
+              'product_photo_urls': urls,
+              'product_images': sorted([f for f in os.listdir('img') if f.startswith('product_extra_')]) if os.path.isdir('img') else [],
+              'brand': brand_cfg,
               'template': tpl,
               'duration': duration,
               'style': os.environ.get('STYLE') or 'producto',
@@ -661,6 +684,16 @@ jobs:
               text = re.sub(r'<audio[^>]*\bid=["\']voice["\'][^>]*>\s*</audio>\s*', '', text)
           safe_vars = json.dumps(variables, ensure_ascii=False).replace('</', '<\\/')
           head_extra = '<script>window.__VIDEO_VARIABLES__ = ' + safe_vars + ';</script>\n'
+          # beats.json: parsear SRT en beats para timing de escenas.
+          import re as _re
+          _beats = []
+          _srt = os.environ.get('SRT_TEXT') or ''
+          for _m in _re.finditer(r'(\d+)\n(\d{2}):(\d{2}):(\d{2}),(\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2}),(\d{3})\n(.*?)(?=\n\n|\Z)', _srt, _re.S):
+              def _t(h,m,sec,ms): return int(h)*3600+int(m)*60+int(sec)+int(ms)/1000.0
+              _beats.append({'start': _t(_m.group(2),_m.group(3),_m.group(4),_m.group(5)), 'end': _t(_m.group(6),_m.group(7),_m.group(8),_m.group(9)), 'text': _m.group(10).strip()})
+          if _beats:
+              head_extra += '<script>window.__BEATS__ = ' + json.dumps(_beats, ensure_ascii=False) + ';</script>\n'
+              (work / 'beats.json').write_text(json.dumps(_beats, ensure_ascii=False, indent=2), encoding='utf-8')
           if custom_css:
               head_extra += '<style id="custom-option-style">\n' + '\n'.join(custom_css) + '\n</style>\n'
           text = text.replace('</head>', head_extra + '</head>', 1)
@@ -668,6 +701,8 @@ jobs:
           (work / 'variables.json').write_text(json.dumps(variables, ensure_ascii=False, indent=2), encoding='utf-8')
           (work / 'render_config.json').write_text(json.dumps(render_config, ensure_ascii=False, indent=2), encoding='utf-8')
           shutil.copytree('img', work / 'img')
+          if pathlib.Path('fonts').is_dir():
+              shutil.copytree('fonts', work / 'fonts', dirs_exist_ok=True)
           tpl_img = src.parent / 'img'
           if tpl_img.is_dir():
               for item in tpl_img.iterdir():
@@ -717,8 +752,59 @@ jobs:
           pitch = voice_cfg.get('pitch_str') or '+0Hz'
           async def main():
               c = edge_tts.Communicate(text, voice_name, rate=rate, pitch=pitch)
-              await c.save('work/voice.mp3')
+              boundaries = []
+              with open('work/voice.mp3', 'wb') as f:
+                  async for chunk in c.stream():
+                      if chunk['type'] == 'audio':
+                          f.write(chunk['data'])
+                      elif chunk['type'] == 'WordBoundary':
+                          # offset y duration vienen en ticks de 100 ns.
+                          boundaries.append({
+                              'text': chunk.get('text', ''),
+                              'offset': chunk.get('offset', 0) / 10000000.0,
+                              'duration': chunk.get('duration', 0) / 10000000.0,
+                          })
+              pathlib.Path('work/word_boundaries.json').write_text(
+                  json.dumps(boundaries, ensure_ascii=False), encoding='utf-8')
           asyncio.run(main())
+          PY
+
+      - name: Ajustar duracion a la voz
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          cfg_path = pathlib.Path('work/render_config.json')
+          if not cfg_path.exists():
+              raise SystemExit(0)
+          cfg = json.loads(cfg_path.read_text(encoding='utf-8'))
+          voice_cfg = cfg.get('voice') or {}
+          if voice_cfg.get('enabled') is False:
+              print('voice disabled; duracion sin cambio')
+              raise SystemExit(0)
+          vp = pathlib.Path('work/voice.mp3')
+          if not vp.exists() or vp.stat().st_size == 0:
+              print('sin voice.mp3; duracion sin cambio')
+              raise SystemExit(0)
+          out = subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',str(vp)], capture_output=True, text=True)
+          try:
+              vdur = float(out.stdout.strip())
+          except ValueError:
+              print('ffprobe fallo:', out.stderr); raise SystemExit(0)
+          new_dur = round(vdur + 1.5, 2)
+          old_dur = float(cfg.get('duration') or 12)
+          if abs(new_dur - old_dur) < 0.1:
+              print('duracion similar:', new_dur); raise SystemExit(0)
+          cfg['duration'] = new_dur
+          cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding='utf-8')
+          idx = pathlib.Path('work/index.html')
+          if idx.exists():
+              t = idx.read_text(encoding='utf-8')
+              # reemplazar data-duration del root y {{DURATION}} residual
+              import re
+              t = re.sub(r'data-duration="[0-9.]+"', 'data-duration="' + str(new_dur) + '"', t, count=1)
+              t = t.replace(str(old_dur), str(new_dur))
+              idx.write_text(t, encoding='utf-8')
+          print('duracion ajustada:', old_dur, '->', new_dur)
           PY
 
       - name: Generate subtitles
@@ -750,10 +836,58 @@ jobs:
               chunks.append(' '.join(cur))
           chunks = chunks[:40]
           duration = float(cfg.get('duration') or 12)
-          total_chars = sum(len(c) for c in chunks) or 1
-          start_cs = 15
-          available_cs = max(100, int((duration - 0.3) * 100))
-          limit_cs = max(200, int(duration * 100))
+          # Karaoke real: usar WordBoundary de edge-tts si estan disponibles.
+          wb_path = pathlib.Path('work/word_boundaries.json')
+          boundaries = []
+          if wb_path.exists():
+              try:
+                  boundaries = json.loads(wb_path.read_text(encoding='utf-8'))
+              except Exception:
+                  boundaries = []
+          # Construir lista plana de palabras con tiempos.
+          wb_words = []
+          for b in boundaries:
+              wb_words.append((b.get('text',''), float(b.get('offset',0)), float(b.get('offset',0))+float(b.get('duration',0))))
+          # Mapear cada chunk a sus tiempos reales (secuencial por palabra).
+          chunk_times = []
+          cursor = 0
+          for chunk in chunks:
+              cw = chunk.split()
+              n = len(cw)
+              if wb_words and cursor + n <= len(wb_words):
+                  start_t = wb_words[cursor][1]
+                  end_t = wb_words[cursor + n - 1][2]
+                  cursor += n
+              else:
+                  # fallback: reparto por caracteres
+                  start_t = None
+                  end_t = None
+              chunk_times.append((start_t, end_t))
+          # Si no hay boundaries validos, usar fallback por caracteres para todos.
+          if not wb_words:
+              total_chars = sum(len(c) for c in chunks) or 1
+              start_cs = 15
+              available_cs = max(100, int((duration - 0.3) * 100))
+              limit_cs = max(200, int(duration * 100))
+              # reconstruir chunk_times con fallback
+              chunk_times = []
+              acc = start_cs
+              for chunk in chunks:
+                  share = available_cs * len(chunk) / total_chars
+                  dur_cs = max(40, int(share))
+                  if acc + dur_cs > limit_cs:
+                      dur_cs = max(20, limit_cs - acc)
+                  chunk_times.append((acc/100.0, (acc+dur_cs)/100.0))
+                  acc += dur_cs
+          else:
+              # normalizar: si algun chunk no tiene tiempo, usar fallback local
+              acc = 0.15
+              for i,(st,en) in enumerate(chunk_times):
+                  if st is None:
+                      share = (available_cs if False else 100) * len(chunks[i]) / (sum(len(c) for c in chunks) or 1)
+                      dur = max(0.4, share)
+                      chunk_times[i] = (acc, acc+dur)
+                      acc += dur
 
           def ass_color(hex_value, default):
               value = hex_value or default
@@ -812,24 +946,34 @@ jobs:
               '[Events]',
               'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
           ]
-          cursor = start_cs
           phrase_count = 0
-          for chunk in chunks:
-              share = available_cs * len(chunk) / total_chars
-              dur_cs = max(35, int(round(share)))
-              start = cursor
-              end = min(limit_cs, cursor + dur_cs)
+          wb_cursor = [0]
+          for i, chunk in enumerate(chunks):
+              st, en = chunk_times[i]
+              start = int(round(st * 100))
+              end = int(round(en * 100))
               if end <= start:
-                  break
+                  end = start + 40
               if karaoke:
                   parts = chunk.split(' ')
-                  per = max(1, int(round((end - start) / max(1, len(parts)))))
-                  phrase = ' '.join('{\\kf' + str(per) + '}' + clean(w) for w in parts)
+                  if wb_words and wb_cursor[0] + len(parts) <= len(wb_words):
+                      # tiempos reales por palabra
+                      segs = []
+                      for w in parts:
+                          if wb_cursor[0] < len(wb_words):
+                              wst = int(round(wb_words[wb_cursor[0]][1] * 100))
+                              wen = int(round(wb_words[wb_cursor[0]][2] * 100))
+                              dur = max(1, wen - wst)
+                              segs.append('{' + '\\kf' + str(dur) + '}' + clean(w))
+                              wb_cursor[0] += 1
+                      phrase = ' '.join(segs) if segs else ' '.join('{\\kf' + str(max(1, int(round((end-start)/max(1,len(parts)))))) + '}' + clean(w) for w in parts)
+                  else:
+                      per = max(1, int(round((end - start) / max(1, len(parts)))))
+                      phrase = ' '.join('{\\kf' + str(per) + '}' + clean(w) for w in parts)
               else:
                   phrase = clean(chunk)
               lines.append(f'Dialogue: 0,{ts(start)},{ts(end)},Default,,0,0,0,,{phrase}')
               phrase_count += 1
-              cursor = end
           pathlib.Path('work/captions.ass').write_text('\n'.join(lines) + '\n', encoding='utf-8')
           print('subtitles generated:', phrase_count, 'phrases')
           PY
@@ -910,51 +1054,14 @@ jobs:
           # Marca: textos superpuestos.
           brand = cfg.get('brand') or {}
           if brand:
-              lines = []
-              if brand.get('handle'):
-                  lines.append((str(brand['handle']), 46))
-              if brand.get('cta'):
-                  lines.append((str(brand['cta']), 38))
-              if brand.get('discount'):
-                  lines.append(('Descuento: ' + str(brand['discount']), 34))
-              if brand.get('shippingFree'):
-                  lines.append(('Envio gratis', 34))
-              if brand.get('priceTag'):
-                  price = os.environ.get('PRODUCT_PRICE') or ''
-                  if price:
-                      lines.append(('Precio: ' + price, 34))
-              position = brand.get('position') or 'abajo'
-              if lines:
-                  if position == 'arriba':
-                      y0 = 90
-                  elif position == 'centro':
-                      y0 = None
-                  else:
-                      y0 = None
-                  total = len(lines)
-                  if position == 'abajo':
-                      start_y = 1920 - 120 - (total - 1) * 72
-                  elif position == 'centro':
-                      start_y = (1920 - total * 72) // 2
-                  else:
-                      start_y = 90
-                  for idx, (text, size) in enumerate(lines):
-                      text_file = pathlib.Path('work') / ('brand_text_' + str(idx) + '.txt')
-                      text_file.write_text(text, encoding='utf-8')
-                      y = start_y + idx * 72
-                      vf.append(
-                          "drawtext=fontfile=" + font +
-                          ":textfile=" + str(text_file) +
-                          ":fontsize=" + str(size) +
-                          ":fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=12" +
-                          ":x=(w-text_w)/2:y=" + str(y)
-                      )
+              # Marca renderizada en el HTML del template (personalizacion), no con drawtext.
+              print('brand en HTML:', list((brand or {}).keys()))
 
           # Re-codificacion base.
           cmd = ['ffmpeg', '-y', '-i', raw_path]
           if vf:
               cmd.extend(['-vf', ','.join(vf)])
-          cmd.extend(['-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out_path])
+          cmd.extend(['-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out_path])
           subprocess.run(cmd, check=True)
           pathlib.Path(raw_path).unlink(missing_ok=True)
 
@@ -993,16 +1100,20 @@ jobs:
           if sfx_cfg.get('preset'):
               preset = sfx_cfg['preset']
               vol = float(sfx_cfg.get('volume', 0.6))
+              sfx_map = {
+                  'whoosh': 'whoosh-cinematic.mp3',
+                  'pop': 'pop.mp3',
+                  'ding': 'chime.mp3',
+                  'click': 'click.mp3',
+              }
+              sfx_src = pathlib.Path('agent/skills/media-use/audio/assets/sfx') / sfx_map.get(preset, 'whoosh-short.mp3')
+              if not sfx_src.exists():
+                  sfx_src = pathlib.Path('agent/skills/media-use/audio/assets/sfx/whoosh-short.mp3')
               sfx_path = pathlib.Path('work/sfx.wav')
-              if preset == 'whoosh':
-                  gen = ['ffmpeg', '-y', '-f', 'lavfi', '-i', "aevalsrc=exprs='sin(2*PI*(200+1200*t/0.5)*t)':duration=0.5", '-af', 'afade=t=out:st=0.35:d=0.15', str(sfx_path)]
-              elif preset == 'pop':
-                  gen = ['ffmpeg', '-y', '-f', 'lavfi', '-i', 'sine=frequency=600:duration=0.12', '-af', 'afade=t=out:st=0.06:d=0.06', str(sfx_path)]
-              elif preset == 'ding':
-                  gen = ['ffmpeg', '-y', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=0.4', '-af', 'afade=t=out:st=0.25:d=0.15', str(sfx_path)]
-              else:
-                  gen = ['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anoisesrc=d=0.06:c=white', '-af', 'afade=t=out:st=0.02:d=0.04', str(sfx_path)]
-              subprocess.run(gen, check=True, capture_output=True)
+              # Usar el SFX real del repo (mp3 con licencia comercial) en lugar de un seno sintetizado.
+              shutil.copy2(sfx_src, sfx_path.with_suffix('.mp3'))
+              sfx_path = sfx_path.with_suffix('.mp3')
+              print('sfx real:', sfx_src.name)
               if sfx_path.exists() and sfx_path.stat().st_size > 0:
                   mixed = 'out/mixed-' + video_file
                   probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', out_path], capture_output=True, text=True)

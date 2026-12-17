@@ -6,6 +6,8 @@
     <title>{{PRODUCT_NAME}} - Plantilla</title>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
     <style>
+      @font-face { font-family: 'Inter'; src: url('fonts/Inter-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
+      @font-face { font-family: 'Inter'; src: url('fonts/Inter-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: block; }
       :root {
         --primary: #7c3aed;
         --accent: #facc15;
@@ -16,7 +18,7 @@
         --badge4-bg: #ef4444;
       }
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      html, body { margin: 0; background: #05030f; color: #fff; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+      html, body { margin: 0; background: #05030f; color: #fff; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
       #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #05030f; }
 
       .scene { position: absolute; inset: 0; overflow: hidden; }
@@ -65,7 +67,7 @@
 
       <!-- Escena 1: Hook (0-3s) -->
       <section class="scene" id="s1">
-        <img class="bgimg" id="img1" src="img/hook.jpg" alt="" />
+        <img class="bgimg" id="img1" src="img/hook.jpg" alt="" / data-motion-blur="on">
         <div class="shade"></div>
         <div class="content">
           <span class="badge badge-1" id="b1">{{PRODUCT_NAME}}</span>
@@ -129,6 +131,34 @@
     <script>
       const TOTAL = Number("{{DURATION}}") || 12;
       window.__timelines = window.__timelines || {};
+      (function () {
+        var v = (window.__VIDEO_VARIABLES__ || {});
+        var benefits = Array.isArray(v.product_benefits) ? v.product_benefits : [];
+        var brand = v.brand || {};
+        var hook = document.getElementById('t1');
+        if (hook && v.product_description) { hook.innerHTML = String(v.product_description).slice(0, 60); }
+        var cta = document.getElementById('cta4');
+        if (cta && brand.cta) { cta.textContent = String(brand.cta); }
+        var b4 = document.getElementById('b4');
+        if (b4 && brand.shippingFree) { b4.textContent = 'Envio gratis'; }
+        var b1 = document.getElementById('b1');
+        if (b1 && brand.handle) { b1.textContent = String(brand.handle); }
+        var new4 = document.getElementById('new4');
+        if (new4 && brand.priceTag === false) { new4.style.display = 'none'; }
+        var imgs = (v.product_images || []);
+        if (imgs.length) {
+          var img2 = document.getElementById('img2');
+          if (img2) { img2.src = 'img/' + imgs[0]; }
+          var img3 = document.getElementById('img3');
+          if (img3 && imgs[1]) { img3.src = 'img/' + imgs[1]; }
+          var img4 = document.getElementById('img4');
+          if (img4 && imgs[2]) { img4.src = 'img/' + imgs[2]; }
+        }
+        var chips = document.querySelectorAll('.chip');
+        for (var i = 0; i < chips.length && i < benefits.length; i++) {
+          chips[i].textContent = String(benefits[i]).slice(0, 28);
+        }
+      })();
       const tl = gsap.timeline({ paused: true });
 
       // ---------- Escena 1 ----------
@@ -162,7 +192,7 @@
       tl.fromTo('#s3', { opacity: 0 }, { opacity: 1, duration: 0.35 }, 6.0);
       tl.fromTo('#b3', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 6.1);
       tl.fromTo('.chip', { y: 60, opacity: 0, scale: 0.85, rotationX: -20 }, {
-        y: 0, opacity: 1, scale: 1, rotationX: 0, duration: 0.55, ease: 'back.out(1.7)', stagger: 0.13
+        y: 0, opacity: 1, scale: 1, rotationX: 0, duration: 0.55, ease: 'expo.out', stagger: 0.13
       }, 6.35);
       tl.to('#s3', { opacity: 0, scale: 0.95, filter: 'blur(12px)', duration: 0.5, ease: 'power3.in' }, 8.55);
 
@@ -174,12 +204,12 @@
       tl.fromTo('#img4', { scale: 1.18, y: 20 }, { scale: 1.04, y: 0, duration: 3.2, ease: 'power2.out' }, 8.9);
       tl.fromTo('#s4', { opacity: 0 }, { opacity: 1, duration: 0.35 }, 9.0);
       tl.fromTo('#b4', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 9.1);
-      tl.fromTo('#new4', { scale: 0.3, opacity: 0, rotationX: 80 }, { scale: 1, opacity: 1, rotationX: 0, duration: 0.7, ease: 'back.out(1.8)' }, 9.2);
+      tl.fromTo('#new4', { scale: 0.3, opacity: 0, rotationX: 80 }, { scale: 1, opacity: 1, rotationX: 0, duration: 0.7, ease: 'expo.out' }, 9.2);
       tl.to('#new4', { scale: 1.06, duration: 0.9, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 9.9);
-      tl.fromTo('#cta4', { scale: 0.7, opacity: 0, y: 40 }, { scale: 1, opacity: 1, y: 0, duration: 0.55, ease: 'back.out(1.7)' }, 9.7);
+      tl.fromTo('#cta4', { scale: 0.7, opacity: 0, y: 40 }, { scale: 1, opacity: 1, y: 0, duration: 0.55, ease: 'expo.out' }, 9.7);
       tl.to('#cta4', { scale: 1.05, duration: 0.7, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 10.4);
       tl.fromTo('#followCard', { y: 120, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: 'power3.out' }, 9.85);
-      tl.fromTo('#fcBtn', { scale: 0.9 }, { scale: 1.06, duration: 0.5, ease: 'back.out(1.7)' }, 10.2);
+      tl.fromTo('#fcBtn', { scale: 0.9 }, { scale: 1.06, duration: 0.5, ease: 'expo.out' }, 10.2);
 
       // Progreso + duración
       tl.to('#bar', { width: '100%', duration: 12, ease: 'none' }, 0);
