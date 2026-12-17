@@ -8,11 +8,6 @@ on:
         required: false
         default: 'RezaParsian/free-sfx-bgm-pack'
         type: string
-      branch:
-        description: 'Rama del repo fuente'
-        required: false
-        default: 'main'
-        type: string
 
 jobs:
   fetch:
@@ -27,8 +22,7 @@ jobs:
 
       - name: Clone source repo (shallow)
         run: |
-          git clone --depth 1 --branch "${{ inputs.branch }}" \
-            "https://github.com/${{ inputs.source_repo }}.git" /tmp/src
+          git clone --depth 1 "https://github.com/${{ inputs.source_repo }}.git" /tmp/src
 
       - name: Copy CC0 loops into music/
         run: |
