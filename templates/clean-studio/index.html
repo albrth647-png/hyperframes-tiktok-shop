@@ -213,9 +213,9 @@
       tl.fromTo('#sh', { opacity: 0, scaleX: 0.5 }, { opacity: 1, scaleX: 1, duration: 1.0, ease: 'power3.out' }, 0.3);
 
       // Slow continuous camera zoom on product stage
-      tl.fromTo('#product', { scale: 1, y: 0 }, { scale: 1.12, y: -10, duration: 12, ease: 'none' }, 1.4);
-      tl.fromTo('#reflectionWrap', { scale: 1 }, { scale: 1.12, duration: 12, ease: 'none' }, 1.4);
-      tl.fromTo('#sh', { scaleX: 1 }, { scaleX: 0.88, duration: 12, ease: 'none' }, 1.4);
+      tl.fromTo('#product', { scale: 1, y: 0 }, { scale: 1.12, y: -10, duration: TOTAL - 1.4, ease: 'none' }, 1.4);
+      tl.fromTo('#reflectionWrap', { scale: 1 }, { scale: 1.12, duration: TOTAL - 1.4, ease: 'none' }, 1.4);
+      tl.fromTo('#sh', { scaleX: 1 }, { scaleX: 0.88, duration: TOTAL - 1.4, ease: 'none' }, 1.4);
 
       // Light sweep across product
       tl.fromTo('#sweep', { opacity: 0, x: -320 }, { opacity: 1, x: 1180, duration: 1.1, ease: 'power2.inOut' }, 1.6);
@@ -241,8 +241,8 @@
       tl.to('#cta', { scale: 1.04, duration: 0.7, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 8.8);
 
       // Progress + duration scaling
-      tl.to('#bar', { width: '100%', duration: 12, ease: 'none' }, 0);
-      if (TOTAL !== 12) tl.timeScale(12 / TOTAL);
+      tl.to('#bar', { width: '100%', duration: TOTAL, ease: 'none' }, 0);
+      // Sin timeScale: el movimiento se extiende a TOTAL segundos.
 
       window.__timelines.main = tl;
     </script>
