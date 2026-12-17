@@ -995,7 +995,7 @@ jobs:
               vol = float(sfx_cfg.get('volume', 0.6))
               sfx_path = pathlib.Path('work/sfx.wav')
               if preset == 'whoosh':
-                  gen = ['ffmpeg', '-y', '-f', 'lavfi', '-i', 'sine=f=200+1200*t/0.5:d=0.5', '-af', 'afade=t=out:st=0.35:d=0.15', str(sfx_path)]
+                  gen = ['ffmpeg', '-y', '-f', 'lavfi', '-i', "aevalsrc=exprs='sin(2*PI*(200+1200*t/0.5)*t)':duration=0.5", '-af', 'afade=t=out:st=0.35:d=0.15', str(sfx_path)]
               elif preset == 'pop':
                   gen = ['ffmpeg', '-y', '-f', 'lavfi', '-i', 'sine=frequency=600:duration=0.12', '-af', 'afade=t=out:st=0.06:d=0.06', str(sfx_path)]
               elif preset == 'ding':
@@ -1152,3 +1152,4 @@ jobs:
               with urllib.request.urlopen(req) as r: print(r.status, r.read().decode())
           except Exception as e: print('fail cb err:', e)
           PY
+
