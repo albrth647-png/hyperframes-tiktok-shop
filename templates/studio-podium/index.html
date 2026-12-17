@@ -162,9 +162,9 @@
       tl.fromTo('#shCast', { opacity: 0, scaleX: 0.6 }, { opacity: 0.9, scaleX: 1, duration: 1.1, ease: 'power3.out' }, 0.25);
 
       // Camera match + subtle parallax on product across the whole clip
-      tl.fromTo('#product', { scale: 1, y: 0 }, { scale: 1.14, y: -10, duration: 12, ease: 'none' }, 1.35);
-      tl.fromTo('#shContact', { scaleX: 1 }, { scaleX: 0.9, duration: 12, ease: 'none' }, 1.35);
-      tl.fromTo('#shCast', { scaleX: 1 }, { scaleX: 0.92, duration: 12, ease: 'none' }, 1.35);
+      tl.fromTo('#product', { scale: 1, y: 0 }, { scale: 1.14, y: -10, duration: TOTAL - 1.35, ease: 'none' }, 1.35);
+      tl.fromTo('#shContact', { scaleX: 1 }, { scaleX: 0.9, duration: TOTAL - 1.35, ease: 'none' }, 1.35);
+      tl.fromTo('#shCast', { scaleX: 1 }, { scaleX: 0.92, duration: TOTAL - 1.35, ease: 'none' }, 1.35);
 
       // Hook
       tl.fromTo('#badge', { opacity: 0, y: 34 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 0.1);
@@ -191,8 +191,8 @@
       tl.to('#cta', { scale: 1.05, duration: 0.75, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 9.0);
 
       // Progress + duration scaling
-      tl.to('#bar', { width: '100%', duration: 12, ease: 'none' }, 0);
-      if (TOTAL !== 12) tl.timeScale(12 / TOTAL);
+      tl.to('#bar', { width: '100%', duration: TOTAL, ease: 'none' }, 0);
+      // Sin timeScale: el movimiento se extiende a TOTAL segundos.
 
       window.__timelines.main = tl;
     </script>
