@@ -1,0 +1,52 @@
+name: Fetch CC0 music loops
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        description: 'Repo publico con loops CC0 (owner/repo)'
+        required: false
+        default: 'RezaParsian/free-sfx-bgm-pack'
+        type: string
+      branch:
+        description: 'Rama del repo fuente'
+        required: false
+        default: 'main'
+        type: string
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout render repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Clone source repo (shallow)
+        run: |
+          git clone --depth 1 --branch "${{ inputs.branch }}" \
+            "https://github.com/${{ inputs.source_repo }}.git" /tmp/src
+
+      - name: Copy CC0 loops into music/
+        run: |
+          mkdir -p music
+          # Copiar todos los mp3/ogg/wav del repo fuente
+          find /tmp/src -type f \( -iname '*.mp3' -o -iname '*.ogg' -o -iname '*.wav' \) -print0 \
+            | xargs -0 -I{} cp -v {} music/ || true
+          echo "--- archivos en music/ ---"
+          ls -lh music/
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add music/
+          if git diff --cached --quiet; then
+            echo "Sin cambios nuevos."
+            exit 0
+          fi
+          git commit -m "Add CC0 music loops from ${{ inputs.source_repo }}"
+          git push
