@@ -963,6 +963,7 @@ jobs:
           if music_cfg.get('mood'):
               mood = music_cfg['mood']
               vol = float(music_cfg.get('volume', 0.2))
+              duration = int(cfg.get('duration') or 15)
               freq = {'energetico': 330, 'elegante': 220, 'divertido': 277, 'relajado': 174, 'tenso': 146}.get(mood, 220)
               music_path = pathlib.Path('work/music.wav')
               gen = ['ffmpeg', '-y', '-f', 'lavfi', '-i', 'sine=frequency=' + str(freq) + ':duration=' + str(duration), '-af', 'tremolo=f=4:d=0.4,afade=t=in:st=0:d=0.5,afade=t=out:st=' + str(max(0, duration-1)) + ':d=1,volume=' + str(vol), str(music_path)]
