@@ -176,6 +176,8 @@
         var off = document.getElementById('off');
         if (off && brand.discount) { off.textContent = String(brand.discount); }
       })();
+      const __MB = (window.__MUSIC_BEAT__ || 0.5);
+      function snap(t) { return Math.round(t / __MB) * __MB; }
       const tl = gsap.timeline({ paused: true });
 
       // Background camera motion matches the pre-rendered 3D base (1.0 -> 1.12)
@@ -196,7 +198,7 @@
       tl.fromTo('#shine', { x: -360, opacity: 0 }, { x: 660, opacity: 1, duration: 1.4, ease: 'power2.inOut' }, 2.4);
       tl.to('#shine', { opacity: 0, duration: 0.35 }, 3.7);
       tl.fromTo('#shine', { x: -360, opacity: 0 }, { x: 660, opacity: 0.9, duration: 1.4, ease: 'power2.inOut' }, 7.7);
-      tl.to('#shine', { opacity: 0, duration: 0.35 }, 9.0);
+      tl.to('#shine', { opacity: 0, duration: 0.35 }, snap(9.0));
 
       // Benefits
       tl.fromTo('#benefits', { opacity: 0 }, { opacity: 1, duration: 0.35 }, 3.4);
@@ -210,7 +212,7 @@
       tl.fromTo('#newPrice', { opacity: 0, scale: 0.55 }, { opacity: 1, scale: 1, duration: 0.65, ease: 'expo.out' }, 7.7);
       tl.fromTo('#off', { opacity: 0, scale: 0.4, rotation: -18 }, { opacity: 1, scale: 1, rotation: -4, duration: 0.55, ease: 'expo.out' }, 8.0);
       tl.fromTo('#cta', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 8.3);
-      tl.to('#cta', { scale: 1.05, duration: 0.75, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 9.0);
+      tl.to('#cta', { scale: 1.05, duration: 0.75, ease: 'sine.inOut', yoyo: true, repeat: 1 }, snap(9.0));
 
       // Progress + duration scaling
       tl.to('#bar', { width: '100%', duration: TOTAL, ease: 'none' }, 0);
