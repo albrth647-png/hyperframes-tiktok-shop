@@ -1,0 +1,47 @@
+{
+  "energetic": {
+    "file": "bgm_upbeat_vlog.mp3",
+    "bpm": 112,
+    "mood": "energetic"
+  },
+  "tech": {
+    "file": "bgm_tech_explainer.mp3",
+    "bpm": 118,
+    "mood": "tech"
+  },
+  "playful": {
+    "file": "bgm_playful_marimba.mp3",
+    "bpm": 104,
+    "mood": "playful"
+  },
+  "cinematic": {
+    "file": "bgm_cinematic_tension.mp3",
+    "bpm": 80,
+    "mood": "cinematic"
+  },
+  "lofi": {
+    "file": "bgm_lofi_focus.mp3",
+    "bpm": 74,
+    "mood": "lofi"
+  },
+  "ambient": {
+    "file": "bgm_ambient_underscore.mp3",
+    "bpm": 60,
+    "mood": "ambient"
+  },
+  "screen": {
+    "file": "bgm_screen_bed.mp3",
+    "bpm": 60,
+    "mood": "screen"
+  },
+  "terminal": {
+    "file": "bgm_terminal_flow.mp3",
+    "bpm": 92,
+    "mood": "terminal"
+  },
+  "hook": {
+    "file": "bgm_hook_loop_8s.mp3",
+    "bpm": 124,
+    "mood": "hook"
+  }
+}
