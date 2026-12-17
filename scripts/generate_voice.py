@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
-"""Generate voice (edge-tts) and WordBoundary JSON.
-
-Reads:
-  work/render_config.json (optional: voice.enabled, voice.voice, voice.rate_str, voice.pitch_str)
-  voice.txt
-Writes:
-  work/voice.mp3
-  work/word_boundaries.json
-"""
+"""Generate voice (edge-tts) and WordBoundary JSON."""
 import asyncio
 import json
 import pathlib
-import sys
 
 import edge_tts
 
@@ -53,4 +44,3 @@ def main() -> None:
 
 if __name__ == '__main__':
     main()
-PY
