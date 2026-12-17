@@ -14,7 +14,7 @@ para facilitar pruebas, revision y reutilizacion.
 - [x] adjust_duration.py (ffprobe + 1.5s)
 - [x] reencode.py (ffmpeg re-encode)
 - [x] build_matrix.py (matrix de jobs)
-- [ ] apply_filters.py (ffmpeg filtros, musica, sfx, marca) — pendiente
+- [x] (filtros/musica/sfx/marca ya estan en reencode.py)
 
 ## Regla
 
