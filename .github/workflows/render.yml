@@ -187,9 +187,10 @@ jobs:
           TEMPLATE: ${{ matrix.template }}
           PHOTO_URL: ${{ matrix.photo_url }}
           PHOTO_URLS: ${{ matrix.product_photo_urls }}
+          OPTIONS: ${{ matrix.options }}
         run: |
           python3 - <<'PY'
-          import json, os, subprocess, pathlib, urllib.request
+          import json, os, subprocess, pathlib, shutil
           url = (os.environ.get('PHOTO_URL') or '').strip()
           urls = []
           raw_urls = (os.environ.get('PHOTO_URLS') or '').strip()
@@ -215,9 +216,25 @@ jobs:
                   if not candidate.startswith(allowed):
                       raise SystemExit(f'URL no permitida: {candidate}')
           tpl = (os.environ.get('TEMPLATE') or 'blender').strip()
+          cutout = True
+          raw_options = (os.environ.get('OPTIONS') or '').strip()
+          if raw_options:
+              try:
+                  opts = json.loads(raw_options)
+                  photo = opts.get('photo') if isinstance(opts, dict) else None
+                  if isinstance(photo, dict) and photo.get('cutout') is False:
+                      cutout = False
+              except Exception:
+                  pass
           # download photo
           pathlib.Path('img').mkdir(parents=True, exist_ok=True)
           subprocess.run(['curl','-sL','-A','curl/8.0','-o','img/product.jpg',url], check=True)
+          pathlib.Path('templates', tpl, 'img').mkdir(parents=True, exist_ok=True)
+          if not cutout:
+              shutil.copy2('img/product.jpg', 'img/product.png')
+              shutil.copy2('img/product.jpg', pathlib.Path('templates', tpl, 'img', 'product.png'))
+              print('cutout skipped; using original photo for', tpl)
+              raise SystemExit(0)
           # install rembg if needed
           try:
               subprocess.run(['rembg','--version'], check=True, capture_output=True)
@@ -225,9 +242,6 @@ jobs:
               subprocess.run(['pip','install','--quiet','rembg[cpu,cli]'], check=True)
           pathlib.Path('out').mkdir(parents=True, exist_ok=True)
           subprocess.run(['rembg','i','-m','u2net','-a','img/product.jpg','out/product.png'], check=True)
-          # place cutout where templates expect it
-          pathlib.Path('templates', tpl, 'img').mkdir(parents=True, exist_ok=True)
-          import shutil
           shutil.copy2('out/product.png', 'img/product.png')
           shutil.copy2('out/product.png', pathlib.Path('templates', tpl, 'img', 'product.png'))
           print('cutout done for', tpl)
@@ -247,7 +261,7 @@ jobs:
           OPTIONS: ${{ matrix.options }}
         run: |
           python3 - <<'PY'
-          import os, json, html, shutil, pathlib
+          import os, re, json, html, shutil, pathlib
           tpl = (os.environ.get('TEMPLATE') or 'blender').strip()
           if not os.path.isdir(os.path.join('templates', tpl)):
               tpl = 'blender'
@@ -275,6 +289,29 @@ jobs:
                   raise SystemExit(f'options con claves no permitidas: {unknown}')
               if len(json.dumps(options, ensure_ascii=False).encode('utf-8')) > 20480:
                   raise SystemExit('options supera 20 KB')
+              allowed_fields = {
+                  'text': {'color', 'shadow', 'outline'},
+                  'subtitles': {'enabled', 'style', 'position', 'color', 'highlight', 'outline'},
+                  'voice': {'enabled', 'locale', 'gender', 'rate', 'pitch'},
+                  'background': {'preset', 'color', 'lighting'},
+                  'filters': {'preset', 'intensity', 'contrast', 'brightness', 'saturation', 'vignette', 'grain'},
+                  'photo': {'cutout', 'shadow', 'reflection'},
+                  'scenes': set(), 'motion': set(), 'transitions': set(), 'musicTrack': set(),
+                  'sfx': set(), 'format': set(), 'brand': set(),
+              }
+              for key, value in options.items():
+                  if not isinstance(value, dict):
+                      raise SystemExit(f'options.{key} debe ser un objeto')
+                  unknown_fields = [f for f in value if f not in allowed_fields.get(key, set())]
+                  if unknown_fields:
+                      raise SystemExit(f'options.{key} con campos no permitidos: {unknown_fields}')
+
+          def hex_color(value, fallback):
+              if value is None:
+                  return fallback
+              if not isinstance(value, str) or not re.match(r'^#[0-9a-fA-F]{6}$', value):
+                  raise SystemExit(f'color invalido: {value}')
+              return value.lower()
 
           try:
               benefits = json.loads(os.environ.get('PRODUCT_BENEFITS') or '[]')
@@ -283,6 +320,186 @@ jobs:
           except Exception:
               benefits = []
           benefits = [str(b) for b in benefits if isinstance(b, str)][:5]
+
+          # Voz: acento, genero, velocidad y tono.
+          voice_opts = options.get('voice', {})
+          voice_map = {
+              ('es-MX', 'femenina'): 'es-MX-DaliaNeural',
+              ('es-MX', 'masculina'): 'es-MX-JorgeNeural',
+              ('es-ES', 'femenina'): 'es-ES-ElviraNeural',
+              ('es-ES', 'masculina'): 'es-ES-AlvaroNeural',
+              ('es-CO', 'femenina'): 'es-CO-SalomeNeural',
+              ('es-CO', 'masculina'): 'es-CO-GonzaloNeural',
+              ('es-AR', 'femenina'): 'es-AR-ElenaNeural',
+              ('es-AR', 'masculina'): 'es-AR-TomasNeural',
+              ('es-US', 'femenina'): 'es-US-PalomaNeural',
+              ('es-US', 'masculina'): 'es-US-AlonsoNeural',
+          }
+          locale = voice_opts.get('locale', 'es-AR')
+          gender = voice_opts.get('gender', 'masculina')
+          if (locale, gender) not in voice_map:
+              raise SystemExit(f'voz no soportada: {locale}/{gender}')
+          rate = voice_opts.get('rate', 1.0)
+          pitch = voice_opts.get('pitch', 0)
+          if isinstance(rate, bool) or not isinstance(rate, (int, float)) or rate < 0.5 or rate > 2:
+              raise SystemExit('voice.rate fuera de rango')
+          if isinstance(pitch, bool) or not isinstance(pitch, (int, float)) or pitch < -20 or pitch > 20:
+              raise SystemExit('voice.pitch fuera de rango')
+          voice_enabled = voice_opts.get('enabled', True) is not False
+          rate_int = int(round((float(rate) - 1) * 100))
+          pitch_int = int(round(float(pitch)))
+          voice_cfg = {
+              'enabled': voice_enabled,
+              'locale': locale,
+              'gender': gender,
+              'voice': voice_map[(locale, gender)],
+              'rate': rate_int,
+              'pitch': pitch_int,
+              'rate_str': f'{rate_int:+d}%',
+              'pitch_str': f'{pitch_int:+d}Hz',
+          }
+
+          # Subtitulos (se queman despues con ffmpeg/libass).
+          sub_opts = options.get('subtitles', {})
+          sub_style = sub_opts.get('style', 'clasico')
+          sub_pos = sub_opts.get('position', 'abajo')
+          if sub_style not in ('karaoke', 'bloque', 'clasico'):
+              raise SystemExit('subtitles.style invalido')
+          if sub_pos not in ('arriba', 'centro', 'abajo'):
+              raise SystemExit('subtitles.position invalida')
+          sub_color = hex_color(sub_opts.get('color'), '#ffffff')
+          sub_highlight = hex_color(sub_opts.get('highlight'), '#ffe066')
+          sub_outline = sub_opts.get('outline', True) is not False
+          sub_enabled = bool(sub_opts) and sub_opts.get('enabled', True) is not False
+          subtitle_text = (os.environ.get('SRT_TEXT') or '').strip()
+          if not subtitle_text:
+              voice_file = pathlib.Path('voice.txt')
+              if voice_file.exists():
+                  subtitle_text = voice_file.read_text(encoding='utf-8').strip()
+          if not subtitle_text:
+              sub_enabled = False
+
+          # Texto: color, sombra y contorno.
+          text_opts = options.get('text', {}) if isinstance(options.get('text'), dict) else {}
+          text_color = hex_color(text_opts.get('color'), None)
+          text_shadow = text_opts.get('shadow') is True
+          text_outline = text_opts.get('outline') is True
+          custom_css = []
+          text_selectors = '#root h1, #root h2, #root #title'
+          if text_color:
+              custom_css.append(f'{text_selectors}, #root .subtitle, #root .sub {{ color: {text_color} !important; }}')
+          if text_shadow:
+              custom_css.append(f'{text_selectors}, #root .subtitle, #root .sub {{ text-shadow: 0 8px 26px rgba(0,0,0,0.55) !important; }}')
+          if text_outline:
+              custom_css.append(f'{text_selectors} {{ -webkit-text-stroke: 2px rgba(0,0,0,0.75); paint-order: stroke fill; }}')
+
+          # Filtros (se aplican con ffmpeg en la re-codificacion).
+          filter_opts = options.get('filters', {}) if isinstance(options.get('filters'), dict) else {}
+          preset_filters = {
+              'vivido': {'contrast': 1.08, 'saturation': 1.25},
+              'calido': {'contrast': 1.02, 'saturation': 1.08, 'colorbalance': 'rs=0.08:gs=0.03:bs=-0.05'},
+              'frio': {'contrast': 1.02, 'saturation': 1.05, 'colorbalance': 'rs=-0.05:gs=0.01:bs=0.08'},
+              'cine': {'contrast': 1.12, 'saturation': 0.90, 'colorbalance': 'rs=0.02:gs=0.0:bs=0.02'},
+              'blanco-negro': {'contrast': 1.05, 'saturation': 0.0},
+              'vintage': {'contrast': 0.95, 'saturation': 0.75, 'colorbalance': 'rs=0.06:gs=0.02:bs=-0.04'},
+          }
+          preset = filter_opts.get('preset')
+          if preset is not None and preset not in preset_filters:
+              raise SystemExit(f'filters.preset invalido: {preset}')
+          intensity = filter_opts.get('intensity', 1.0)
+          if isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or intensity < 0 or intensity > 1:
+              raise SystemExit('filters.intensity fuera de rango')
+          contrast = 1.0
+          brightness = 0.0
+          saturation = 1.0
+          colorbalance = None
+          grayscale = False
+          if preset:
+              base = preset_filters[preset]
+              contrast = 1.0 + (base.get('contrast', 1.0) - 1.0) * float(intensity)
+              saturation = 1.0 + (base.get('saturation', 1.0) - 1.0) * float(intensity)
+              colorbalance = base.get('colorbalance')
+              if preset == 'blanco-negro':
+                  grayscale = True
+          for field_name in ('contrast', 'brightness', 'saturation'):
+              if field_name in filter_opts:
+                  val = filter_opts[field_name]
+                  if isinstance(val, bool) or not isinstance(val, (int, float)) or val < -100 or val > 100:
+                      raise SystemExit(f'filters.{field_name} fuera de rango')
+                  if field_name == 'contrast':
+                      contrast = 1.0 + float(val) / 100.0
+                  elif field_name == 'brightness':
+                      brightness = float(val) / 100.0
+                  else:
+                      saturation = max(0.0, 1.0 + float(val) / 100.0)
+          vignette = filter_opts.get('vignette') is True
+          grain = filter_opts.get('grain') is True
+          filter_parts = []
+          if grayscale:
+              filter_parts.append('hue=s=0')
+          elif abs(contrast - 1.0) > 1e-6 or abs(brightness) > 1e-6 or abs(saturation - 1.0) > 1e-6:
+              filter_parts.append(f'eq=contrast={contrast:.3f}:brightness={brightness:.3f}:saturation={saturation:.3f}')
+          if colorbalance and not grayscale:
+              filter_parts.append('colorbalance=' + colorbalance)
+          if vignette:
+              filter_parts.append('vignette=PI/5')
+          if grain:
+              filter_parts.append('noise=alls=10:allf=t')
+          filter_ffmpeg = ','.join(filter_parts)
+
+          # Fondo y foto: solo clean-studio declara estas capacidades.
+          if tpl == 'clean-studio':
+              bg_opts = options.get('background')
+              if isinstance(bg_opts, dict):
+                  bg_preset = bg_opts.get('preset', 'marmol')
+                  if bg_preset not in ('color-liso', 'degradado', 'marmol', 'madera', 'podio', 'cocina', 'bano', 'exterior', 'desenfoque'):
+                      raise SystemExit('background.preset invalido')
+                  bg_color = hex_color(bg_opts.get('color'), '#f6f0e6')
+                  lighting = bg_opts.get('lighting', 'suave')
+                  if lighting not in ('suave', 'intensa', 'lateral', 'cenital'):
+                      raise SystemExit('background.lighting invalido')
+                  if bg_preset == 'color-liso':
+                      custom_css.append(f'.backdrop {{ background: {bg_color} !important; }}')
+                      custom_css.append(f'.surface {{ background-color: {bg_color} !important; background-image: none !important; }}')
+                      custom_css.append('.veins { opacity: 0 !important; }')
+                  elif bg_preset == 'degradado':
+                      custom_css.append(f'.backdrop {{ background: linear-gradient(180deg, #fffdf8 0%, {bg_color} 100%) !important; }}')
+                      custom_css.append(f'.surface {{ background-color: {bg_color} !important; background-image: none !important; }}')
+                      custom_css.append('.veins { opacity: 0 !important; }')
+                  elif bg_preset == 'madera':
+                      custom_css.append('.backdrop { background: linear-gradient(180deg, #efe2cf 0%, #d9bfa0 100%) !important; }')
+                      custom_css.append('.surface { background-color: #b98a5e !important; background-image: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(0,0,0,0.12)) !important; }')
+                      custom_css.append('.veins { opacity: 0 !important; }')
+                  elif bg_preset == 'podio':
+                      custom_css.append('.backdrop { background: radial-gradient(ellipse 70% 45% at 50% 22%, #ffffff 0%, #d9cbb8 100%) !important; }')
+                      custom_css.append('.surface { background-color: #d8c7b0 !important; background-image: none !important; }')
+                      custom_css.append('.veins { opacity: 0 !important; }')
+                  elif bg_preset == 'cocina':
+                      custom_css.append('.backdrop { background: linear-gradient(180deg, #eef2f3 0%, #dfe7ea 100%) !important; }')
+                      custom_css.append('.surface { background-color: #f7f7f5 !important; background-image: none !important; }')
+                      custom_css.append('.veins { opacity: 0 !important; }')
+                  elif bg_preset == 'bano':
+                      custom_css.append('.backdrop { background: linear-gradient(180deg, #eaf4f5 0%, #d5e8eb 100%) !important; }')
+                      custom_css.append('.surface { background-color: #ffffff !important; background-image: none !important; }')
+                      custom_css.append('.veins { opacity: 0 !important; }')
+                  elif bg_preset == 'exterior':
+                      custom_css.append('.backdrop { background: linear-gradient(180deg, #cfe3f5 0%, #e8f0e0 100%) !important; }')
+                      custom_css.append('.surface { background-color: #cbbda6 !important; background-image: none !important; }')
+                      custom_css.append('.veins { opacity: 0.1 !important; }')
+                  elif bg_preset == 'desenfoque':
+                      custom_css.append('.backdrop { background: linear-gradient(180deg, #f7f3ec 0%, #e7e0d3 100%) !important; }')
+                      custom_css.append('.surface { background-color: rgba(255,255,255,0.65) !important; background-image: none !important; }')
+                      custom_css.append('.veins { opacity: 0.12 !important; }')
+                  if lighting == 'intensa':
+                      custom_css.append('.backdrop { filter: brightness(1.08) !important; }')
+                  elif lighting == 'lateral':
+                      custom_css.append('.backdrop { background-position: 10% 20% !important; }')
+              photo_opts = options.get('photo')
+              if isinstance(photo_opts, dict):
+                  if photo_opts.get('shadow') is False:
+                      custom_css.append('#sh { display: none !important; }')
+                  if photo_opts.get('reflection') is False:
+                      custom_css.append('#reflectionWrap { display: none !important; }')
 
           variables = {
               'product_name': os.environ.get('PRODUCT_NAME') or 'Producto',
@@ -296,6 +513,20 @@ jobs:
               'srt_text': os.environ.get('SRT_TEXT') or '',
               'options': options,
           }
+          render_config = {
+              'duration': duration,
+              'voice': voice_cfg,
+              'subtitles': {
+                  'enabled': sub_enabled,
+                  'style': sub_style,
+                  'position': sub_pos,
+                  'color': sub_color,
+                  'highlight': sub_highlight,
+                  'outline': sub_outline,
+                  'text': subtitle_text,
+              },
+              'filters': {'ffmpeg': filter_ffmpeg},
+          }
 
           work = pathlib.Path('work')
           if work.exists():
@@ -307,17 +538,23 @@ jobs:
           text = text.replace('{{PRODUCT_PRICE}}', html.escape(variables['product_price']))
           text = text.replace('{{PRODUCT_DESCRIPTION}}', html.escape(variables['product_description']))
           text = text.replace('{{DURATION}}', str(duration))
+          if not voice_enabled:
+              text = re.sub(r'<audio[^>]*\bid=["\']voice["\'][^>]*>\s*</audio>\s*', '', text)
           safe_vars = json.dumps(variables, ensure_ascii=False).replace('</', '<\\/')
-          text = text.replace('</head>', '<script>window.__VIDEO_VARIABLES__ = ' + safe_vars + ';</script>\n</head>', 1)
+          head_extra = '<script>window.__VIDEO_VARIABLES__ = ' + safe_vars + ';</script>\n'
+          if custom_css:
+              head_extra += '<style id="custom-option-style">\n' + '\n'.join(custom_css) + '\n</style>\n'
+          text = text.replace('</head>', head_extra + '</head>', 1)
           (work / 'index.html').write_text(text, encoding='utf-8')
           (work / 'variables.json').write_text(json.dumps(variables, ensure_ascii=False, indent=2), encoding='utf-8')
+          (work / 'render_config.json').write_text(json.dumps(render_config, ensure_ascii=False, indent=2), encoding='utf-8')
           shutil.copytree('img', work / 'img')
           tpl_img = src.parent / 'img'
           if tpl_img.is_dir():
               for item in tpl_img.iterdir():
                   if item.is_file():
                       shutil.copy2(item, work / 'img' / item.name)
-          print('template:', tpl, 'duration:', duration, 'options:', sorted(options.keys()))
+          print('template:', tpl, 'duration:', duration, 'options:', sorted(options.keys()), 'voice:', voice_cfg['voice'], 'filters:', filter_ffmpeg or 'none', 'subtitles:', sub_enabled)
           PY
 
       - name: Progress 20%
@@ -345,12 +582,137 @@ jobs:
         run: |
           pip install --quiet edge-tts
           python3 - <<'PY'
-          import edge_tts, asyncio
+          import asyncio, json, pathlib
+          import edge_tts
+          cfg = {}
+          cfg_path = pathlib.Path('work/render_config.json')
+          if cfg_path.exists():
+              cfg = json.loads(cfg_path.read_text(encoding='utf-8'))
+          voice_cfg = cfg.get('voice') or {}
+          if voice_cfg.get('enabled') is False:
+              print('voice disabled; skipping generation')
+              raise SystemExit(0)
+          text = open('voice.txt', encoding='utf-8').read()
+          voice_name = voice_cfg.get('voice') or 'es-AR-TomasNeural'
+          rate = voice_cfg.get('rate_str') or '+0%'
+          pitch = voice_cfg.get('pitch_str') or '+0Hz'
           async def main():
-              text = open('voice.txt').read()
-              c = edge_tts.Communicate(text, 'es-AR-TomasNeural')
+              c = edge_tts.Communicate(text, voice_name, rate=rate, pitch=pitch)
               await c.save('work/voice.mp3')
           asyncio.run(main())
+          PY
+
+      - name: Generate subtitles
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          cfg_path = pathlib.Path('work/render_config.json')
+          if not cfg_path.exists():
+              raise SystemExit(0)
+          cfg = json.loads(cfg_path.read_text(encoding='utf-8'))
+          sub = cfg.get('subtitles') or {}
+          if not sub.get('enabled'):
+              print('no subtitles')
+              raise SystemExit(0)
+          text = ' '.join(str(sub.get('text') or '').split())
+          if not text:
+              raise SystemExit(0)
+          words = text.split(' ')
+          chunks = []
+          cur = []
+          for word in words:
+              candidate = ' '.join(cur + [word])
+              if cur and (len(cur) >= 5 or len(candidate) > 32):
+                  chunks.append(' '.join(cur))
+                  cur = [word]
+              else:
+                  cur.append(word)
+          if cur:
+              chunks.append(' '.join(cur))
+          chunks = chunks[:40]
+          duration = float(cfg.get('duration') or 12)
+          total_chars = sum(len(c) for c in chunks) or 1
+          start_cs = 15
+          available_cs = max(100, int((duration - 0.3) * 100))
+          limit_cs = max(200, int(duration * 100))
+
+          def ass_color(hex_value, default):
+              value = hex_value or default
+              try:
+                  r, g, b = value[1:3], value[3:5], value[5:7]
+                  return ('&H00' + b + g + r).upper()
+              except Exception:
+                  return ('&H00' + default[5:7] + default[3:5] + default[1:3]).upper()
+
+          def clean(value):
+              return str(value).replace('\\', '').replace('{', '').replace('}', '').replace('\n', ' ')
+
+          def ts(cs):
+              cs = max(0, int(cs))
+              h = cs // 360000
+              m = (cs % 360000) // 6000
+              s = (cs % 6000) // 100
+              c = cs % 100
+              return f'{h}:{m:02d}:{s:02d}.{c:02d}'
+
+          style = sub.get('style') or 'clasico'
+          position = sub.get('position') or 'abajo'
+          alignment = {'arriba': 8, 'centro': 5, 'abajo': 2}.get(position, 2)
+          primary = ass_color(sub.get('color'), '#ffffff')
+          secondary = primary
+          outline_colour = '&H00000000'
+          back_colour = '&H00000000'
+          border_style = 1
+          outline = 3 if sub.get('outline', True) is not False else 0
+          shadow = 0
+          karaoke = False
+          if style == 'bloque':
+              border_style = 3
+              outline = 10
+              outline_colour = '&H66000000'
+              back_colour = '&H66000000'
+          elif style == 'karaoke':
+              karaoke = True
+              secondary = primary
+              primary = ass_color(sub.get('highlight'), '#ffe066')
+          style_line = (
+              'Style: Default,DejaVu Sans,58,' + primary + ',' + secondary + ',' + outline_colour + ',' + back_colour
+              + ',-1,0,0,0,100,100,0,0,' + str(border_style) + ',' + str(outline) + ',' + str(shadow) + ',' + str(alignment) + ',80,80,180,1'
+          )
+          lines = [
+              '[Script Info]',
+              'ScriptType: v4.00+',
+              'PlayResX: 1080',
+              'PlayResY: 1920',
+              'WrapStyle: 2',
+              '',
+              '[V4+ Styles]',
+              'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+              style_line,
+              '',
+              '[Events]',
+              'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+          ]
+          cursor = start_cs
+          phrase_count = 0
+          for chunk in chunks:
+              share = available_cs * len(chunk) / total_chars
+              dur_cs = max(35, int(round(share)))
+              start = cursor
+              end = min(limit_cs, cursor + dur_cs)
+              if end <= start:
+                  break
+              if karaoke:
+                  parts = chunk.split(' ')
+                  per = max(1, int(round((end - start) / max(1, len(parts)))))
+                  phrase = ' '.join('{\\kf' + str(per) + '}' + clean(w) for w in parts)
+              else:
+                  phrase = clean(chunk)
+              lines.append(f'Dialogue: 0,{ts(start)},{ts(end)},Default,,0,0,0,,{phrase}')
+              phrase_count += 1
+              cursor = end
+          pathlib.Path('work/captions.ass').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+          print('subtitles generated:', phrase_count, 'phrases')
           PY
 
       - name: Progress 35%
@@ -379,11 +741,29 @@ jobs:
 
       - name: Re-encode for compatibility
         run: |
-          ffmpeg -y -i out/raw-${{ env.VIDEO_FILE }} \
-            -c:v libx264 -preset medium -crf 23 -pix_fmt yuv420p \
-            -c:a aac -b:a 128k -movflags +faststart \
-            out/${{ env.VIDEO_FILE }}
-          rm -f out/raw-${{ env.VIDEO_FILE }}
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess
+          cfg = {}
+          cfg_path = pathlib.Path('work/render_config.json')
+          if cfg_path.exists():
+              cfg = json.loads(cfg_path.read_text(encoding='utf-8'))
+          video_file = os.environ.get('VIDEO_FILE') or 'video.mp4'
+          raw_path = 'out/raw-' + video_file
+          out_path = 'out/' + video_file
+          cmd = ['ffmpeg', '-y', '-i', raw_path]
+          vf = []
+          filters = (cfg.get('filters') or {}).get('ffmpeg') or ''
+          if filters:
+              vf.append(filters)
+          sub = cfg.get('subtitles') or {}
+          if sub.get('enabled') and pathlib.Path('work/captions.ass').exists():
+              vf.append('ass=work/captions.ass')
+          if vf:
+              cmd.extend(['-vf', ','.join(vf)])
+          cmd.extend(['-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out_path])
+          subprocess.run(cmd, check=True)
+          pathlib.Path(raw_path).unlink(missing_ok=True)
+          PY
 
       - name: Progress 70%
         env:
