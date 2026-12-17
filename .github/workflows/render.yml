@@ -102,7 +102,7 @@ jobs:
       max-parallel: 4
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      VIDEO_FILE: ${{ matrix.video_id || 'video' }}.mp4
+      VIDEO_FILE: ${{ matrix.video_id || format('video-{0}', github.run_id) }}.mp4
       PHOTO_URL: ${{ matrix.photo_url }}
     steps:
       - name: Checkout
@@ -216,7 +216,7 @@ jobs:
 
       - name: Re-encode for compatibility
         env:
-          VIDEO_FILE: ${{ matrix.video_id || 'video' }}.mp4
+          VIDEO_FILE: ${{ matrix.video_id || format('video-{0}', github.run_id) }}.mp4
         run: python3 scripts/reencode.py
 
       - name: Progress 70%
