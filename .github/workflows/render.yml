@@ -297,7 +297,7 @@ jobs:
                   'filters': {'preset', 'intensity', 'contrast', 'brightness', 'saturation', 'vignette', 'grain'},
                   'photo': {'cutout', 'shadow', 'reflection'},
                   'scenes': set(), 'motion': set(), 'transitions': set(), 'musicTrack': set(),
-                  'sfx': set(), 'format': {'aspect', 'resolution', 'fps'}, 'brand': set(),
+                  'sfx': set(), 'format': {'aspect', 'resolution', 'fps'}, 'brand': {'handle', 'cta', 'position', 'logoUrl', 'discount', 'shippingFree', 'priceTag'},
               }
               for key, value in options.items():
                   if not isinstance(value, dict):
@@ -460,6 +460,44 @@ jobs:
               raise SystemExit('format.fps invalido')
           format_cfg = {'aspect': format_aspect, 'resolution': format_resolution, 'fps': format_fps}
 
+          # Marca: handle, CTA, logo y etiquetas.
+          brand_opts = options.get('brand', {}) if isinstance(options.get('brand'), dict) else {}
+          brand_handle = brand_opts.get('handle')
+          if brand_handle is not None:
+              if not isinstance(brand_handle, str) or not brand_handle.strip() or len(brand_handle) > 50 or not re.match(r'^@?[A-Za-z0-9._-]+$', brand_handle):
+                  raise SystemExit('brand.handle invalido')
+              brand_handle = brand_handle.strip()
+          brand_cta = brand_opts.get('cta')
+          if brand_cta is not None:
+              if not isinstance(brand_cta, str) or not brand_cta.strip() or len(brand_cta) > 80:
+                  raise SystemExit('brand.cta invalido')
+              brand_cta = brand_cta.strip()
+          brand_position = brand_opts.get('position', 'abajo')
+          if brand_position not in ('arriba', 'centro', 'abajo'):
+              raise SystemExit('brand.position invalido')
+          brand_logo_url = brand_opts.get('logoUrl')
+          if brand_logo_url is not None:
+              if not isinstance(brand_logo_url, str) or not brand_logo_url.startswith('https://') or len(brand_logo_url) > 500:
+                  raise SystemExit('brand.logoUrl invalido')
+          brand_discount = brand_opts.get('discount')
+          if brand_discount is not None:
+              if not isinstance(brand_discount, str) or not brand_discount.strip() or len(brand_discount) > 30:
+                  raise SystemExit('brand.discount invalido')
+              brand_discount = brand_discount.strip()
+          brand_shipping_free = bool(brand_opts.get('shippingFree')) if 'shippingFree' in brand_opts else False
+          brand_price_tag = bool(brand_opts.get('priceTag')) if 'priceTag' in brand_opts else False
+          brand_cfg = {
+              'handle': brand_handle,
+              'cta': brand_cta,
+              'position': brand_position,
+              'logoUrl': brand_logo_url,
+              'discount': brand_discount,
+              'shippingFree': brand_shipping_free,
+              'priceTag': brand_price_tag,
+          }
+          if not any(v not in (None, False) for v in brand_cfg.values()):
+              brand_cfg = {}
+
           # Fondo y foto: solo clean-studio declara estas capacidades.
           if tpl == 'clean-studio':
               bg_opts = options.get('background')
@@ -530,6 +568,7 @@ jobs:
               'duration': duration,
               'voice': voice_cfg,
               'format': format_cfg,
+              'brand': brand_cfg,
               'subtitles': {
                   'enabled': sub_enabled,
                   'style': sub_style,
@@ -568,7 +607,7 @@ jobs:
               for item in tpl_img.iterdir():
                   if item.is_file():
                       shutil.copy2(item, work / 'img' / item.name)
-          print('template:', tpl, 'duration:', duration, 'options:', sorted(options.keys()), 'voice:', voice_cfg['voice'], 'filters:', filter_ffmpeg or 'none', 'subtitles:', sub_enabled, 'format:', format_cfg)
+          print('template:', tpl, 'duration:', duration, 'options:', sorted(options.keys()), 'voice:', voice_cfg['voice'], 'filters:', filter_ffmpeg or 'none', 'subtitles:', sub_enabled, 'format:', format_cfg, 'brand:', brand_cfg)
           PY
 
       - name: Progress 20%
@@ -781,7 +820,7 @@ jobs:
       - name: Re-encode for compatibility
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, subprocess
+          import json, os, pathlib, subprocess, urllib.request
           cfg = {}
           cfg_path = pathlib.Path('work/render_config.json')
           if cfg_path.exists():
@@ -789,19 +828,91 @@ jobs:
           video_file = os.environ.get('VIDEO_FILE') or 'video.mp4'
           raw_path = 'out/raw-' + video_file
           out_path = 'out/' + video_file
-          cmd = ['ffmpeg', '-y', '-i', raw_path]
+          font = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+
+          # Filtros de color.
           vf = []
           filters = (cfg.get('filters') or {}).get('ffmpeg') or ''
           if filters:
               vf.append(filters)
+
+          # Subtitulos quemados.
           sub = cfg.get('subtitles') or {}
           if sub.get('enabled') and pathlib.Path('work/captions.ass').exists():
               vf.append('ass=work/captions.ass')
+
+          # Marca: textos superpuestos.
+          brand = cfg.get('brand') or {}
+          if brand:
+              lines = []
+              if brand.get('handle'):
+                  lines.append((str(brand['handle']), 46))
+              if brand.get('cta'):
+                  lines.append((str(brand['cta']), 38))
+              if brand.get('discount'):
+                  lines.append(('Descuento: ' + str(brand['discount']), 34))
+              if brand.get('shippingFree'):
+                  lines.append(('Envio gratis', 34))
+              if brand.get('priceTag'):
+                  price = os.environ.get('PRODUCT_PRICE') or ''
+                  if price:
+                      lines.append(('Precio: ' + price, 34))
+              position = brand.get('position') or 'abajo'
+              if lines:
+                  if position == 'arriba':
+                      y0 = 90
+                  elif position == 'centro':
+                      y0 = None
+                  else:
+                      y0 = None
+                  total = len(lines)
+                  if position == 'abajo':
+                      start_y = 1920 - 120 - (total - 1) * 72
+                  elif position == 'centro':
+                      start_y = (1920 - total * 72) // 2
+                  else:
+                      start_y = 90
+                  for idx, (text, size) in enumerate(lines):
+                      text_file = pathlib.Path('work') / ('brand_text_' + str(idx) + '.txt')
+                      text_file.write_text(text, encoding='utf-8')
+                      y = start_y + idx * 72
+                      vf.append(
+                          "drawtext=fontfile=" + font +
+                          ":textfile=" + str(text_file) +
+                          ":fontsize=" + str(size) +
+                          ":fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=12" +
+                          ":x=(w-text_w)/2:y=" + str(y)
+                      )
+
+          # Re-codificacion base.
+          cmd = ['ffmpeg', '-y', '-i', raw_path]
           if vf:
               cmd.extend(['-vf', ','.join(vf)])
           cmd.extend(['-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out_path])
           subprocess.run(cmd, check=True)
           pathlib.Path(raw_path).unlink(missing_ok=True)
+
+          # Logo superpuesto (segunda pasada) si se proporciono.
+          logo_url = (brand or {}).get('logoUrl')
+          if logo_url:
+              logo_path = pathlib.Path('work/brand-logo.png')
+              try:
+                  urllib.request.urlretrieve(logo_url, logo_path)
+              except Exception as e:
+                  print('logo no descargado:', e)
+                  logo_path = None
+              if logo_path and logo_path.exists() and logo_path.stat().st_size > 0:
+                  branded = 'out/branded-' + video_file
+                  logo_y = 80 if (brand.get('position') or 'abajo') == 'arriba' else 1920 - 180
+                  overlay_cmd = [
+                      'ffmpeg', '-y', '-i', out_path, '-i', str(logo_path),
+                      '-filter_complex', '[1:v]scale=120:-1[logo];[0:v][logo]overlay=W-w-40:' + str(logo_y),
+                      '-c:a', 'copy', '-movflags', '+faststart', branded
+                  ]
+                  subprocess.run(overlay_cmd, check=True)
+                  pathlib.Path(out_path).unlink(missing_ok=True)
+                  pathlib.Path(branded).rename(out_path)
+                  print('logo aplicado')
           PY
 
       - name: Progress 70%
