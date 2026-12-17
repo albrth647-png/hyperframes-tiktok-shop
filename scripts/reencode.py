@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Re-encode for compatibility."""
-import json, os, pathlib, subprocess, urllib.request
+import json, os, pathlib, shutil, subprocess, urllib.request
 cfg = {}
 cfg_path = pathlib.Path('work/render_config.json')
 if cfg_path.exists():
