@@ -573,6 +573,7 @@ jobs:
               custom_css.append(keyframes)
               custom_css.append('.product { animation: motion-anim ' + str(motion_duration) + 's ease-in-out infinite alternate !important; transform-origin: 50% 100% !important; }')
 
+          variables = {
               'product_name': os.environ.get('PRODUCT_NAME') or 'Producto',
               'product_description': os.environ.get('PRODUCT_DESCRIPTION') or '',
               'product_price': os.environ.get('PRODUCT_PRICE') or '',
