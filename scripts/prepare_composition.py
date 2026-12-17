@@ -428,11 +428,28 @@ for _m in _re.finditer(r'(\d+)\n(\d{2}):(\d{2}):(\d{2}),(\d{3})\s*-->\s*(\d{2}):
     _beats.append({'start': _t(_m.group(2),_m.group(3),_m.group(4),_m.group(5)), 'end': _t(_m.group(6),_m.group(7),_m.group(8),_m.group(9)), 'text': _m.group(10).strip()})
 if _beats:
     head_extra += '<script>window.__BEATS__ = ' + json.dumps(_beats, ensure_ascii=False) + ';</script>\n'
-    # Beat grid: intervalo medio entre beats para alinear cortes de escena.
     _intervals = [_beats[i+1]['start'] - _beats[i]['start'] for i in range(len(_beats)-1)]
     _beat_interval = (sum(_intervals)/len(_intervals)) if _intervals else 0.5
     head_extra += '<script>window.__BEAT_INTERVAL__ = ' + repr(round(_beat_interval, 4)) + ';</script>\n'
     (work / 'beats.json').write_text(json.dumps(_beats, ensure_ascii=False, indent=2), encoding='utf-8')
+
+# Music beat interval (BPM) para beat grid de cortes de escena.
+_music_beat = 0.5  # default 120 BPM
+_music_manifest = pathlib.Path('music/manifest.json')
+if _music_manifest.exists():
+    try:
+        _mm = json.loads(_music_manifest.read_text(encoding='utf-8'))
+        _mood = (music_cfg.get('mood') if isinstance(music_cfg, dict) else None)
+        # mapear mood espanol a ingles
+        _mood_map = {'energetico': 'energetic', 'elegante': 'ambient', 'divertido': 'playful', 'relajado': 'lofi', 'tenso': 'cinematic'}
+        _mood_en = _mood_map.get(_mood, _mood)
+        if _mood_en and _mood_en in _mm:
+            _bpm = _mm[_mood_en].get('bpm', 120)
+            if _bpm:
+                _music_beat = 60.0 / float(_bpm)
+    except Exception:
+        pass
+head_extra += '<script>window.__MUSIC_BEAT__ = ' + repr(round(_music_beat, 4)) + ';</script>\n'
 if custom_css:
     head_extra += '<style id="custom-option-style">\n' + '\n'.join(custom_css) + '\n</style>\n'
 text = text.replace('</head>', head_extra + '</head>', 1)
