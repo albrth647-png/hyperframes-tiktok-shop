@@ -216,7 +216,7 @@ jobs:
 
       - name: Re-encode for compatibility
         env:
-          VIDEO_FILE: ${{ matrix.video_file || 'video.mp4' }}
+          VIDEO_FILE: ${{ matrix.video_id || 'video' }}.mp4
         run: python3 scripts/reencode.py
 
       - name: Progress 70%
