@@ -296,7 +296,7 @@ jobs:
                   'background': {'preset', 'color', 'lighting'},
                   'filters': {'preset', 'intensity', 'contrast', 'brightness', 'saturation', 'vignette', 'grain'},
                   'photo': {'cutout', 'shadow', 'reflection'},
-                  'scenes': set(), 'motion': {'preset', 'speed'}, 'transitions': set(), 'musicTrack': set(),
+                  'scenes': set(), 'motion': {'preset', 'speed'}, 'transitions': {'type'}, 'musicTrack': set(),
                   'sfx': set(), 'format': {'aspect', 'resolution', 'fps'}, 'brand': {'handle', 'cta', 'position', 'logoUrl', 'discount', 'shippingFree', 'priceTag'},
               }
               for key, value in options.items():
@@ -572,6 +572,25 @@ jobs:
                   keyframes = '@keyframes motion-anim { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }'
               custom_css.append(keyframes)
               custom_css.append('.product { animation: motion-anim ' + str(motion_duration) + 's ease-in-out infinite alternate !important; transform-origin: 50% 100% !important; }')
+
+          # Transiciones: efecto CSS de entrada del video.
+          trans_opts = options.get('transitions', {}) if isinstance(options.get('transitions'), dict) else {}
+          trans_type = trans_opts.get('type')
+          if trans_type is not None and trans_type not in ('fundido', 'flash', 'zoom', 'deslizar'):
+              raise SystemExit('transitions.type invalido')
+          if trans_type:
+              if trans_type == 'fundido':
+                  custom_css.append('@keyframes trans-anim { from { opacity: 0; } to { opacity: 1; } }')
+                  custom_css.append('#root { animation: trans-anim 0.8s ease-out both !important; }')
+              elif trans_type == 'flash':
+                  custom_css.append('@keyframes trans-anim { 0% { opacity: 0; filter: brightness(3); } 100% { opacity: 1; filter: brightness(1); } }')
+                  custom_css.append('#root { animation: trans-anim 0.6s ease-out both !important; }')
+              elif trans_type == 'zoom':
+                  custom_css.append('@keyframes trans-anim { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: scale(1); } }')
+                  custom_css.append('#root { animation: trans-anim 0.8s ease-out both !important; transform-origin: 50% 50% !important; }')
+              else:
+                  custom_css.append('@keyframes trans-anim { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: translateX(0); } }')
+                  custom_css.append('#root { animation: trans-anim 0.7s ease-out both !important; }')
 
           variables = {
               'product_name': os.environ.get('PRODUCT_NAME') or 'Producto',
