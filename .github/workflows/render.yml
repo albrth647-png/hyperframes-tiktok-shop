@@ -296,7 +296,7 @@ jobs:
                   'background': {'preset', 'color', 'lighting'},
                   'filters': {'preset', 'intensity', 'contrast', 'brightness', 'saturation', 'vignette', 'grain'},
                   'photo': {'cutout', 'shadow', 'reflection'},
-                  'scenes': set(), 'motion': set(), 'transitions': set(), 'musicTrack': set(),
+                  'scenes': set(), 'motion': {'preset', 'speed'}, 'transitions': set(), 'musicTrack': set(),
                   'sfx': set(), 'format': {'aspect', 'resolution', 'fps'}, 'brand': {'handle', 'cta', 'position', 'logoUrl', 'discount', 'shippingFree', 'priceTag'},
               }
               for key, value in options.items():
@@ -552,7 +552,27 @@ jobs:
                   if photo_opts.get('reflection') is False:
                       custom_css.append('#reflectionWrap { display: none !important; }')
 
-          variables = {
+          # Movimiento: animacion CSS de la foto del producto.
+          motion_opts = options.get('motion', {}) if isinstance(options.get('motion'), dict) else {}
+          motion_preset = motion_opts.get('preset')
+          motion_speed = motion_opts.get('speed', 'normal')
+          if motion_preset is not None and motion_preset not in ('zoom-lento', 'ken-burns', 'flotar', 'pulso'):
+              raise SystemExit('motion.preset invalido')
+          if motion_speed not in ('lenta', 'normal', 'rapida'):
+              raise SystemExit('motion.speed invalido')
+          motion_duration = {'lenta': 12, 'normal': 8, 'rapida': 4}.get(motion_speed, 8)
+          if motion_preset:
+              if motion_preset == 'zoom-lento':
+                  keyframes = '@keyframes motion-anim { from { transform: scale(1); } to { transform: scale(1.12); } }'
+              elif motion_preset == 'ken-burns':
+                  keyframes = '@keyframes motion-anim { from { transform: scale(1) translate(0,0); } to { transform: scale(1.18) translate(-18px,-12px); } }'
+              elif motion_preset == 'flotar':
+                  keyframes = '@keyframes motion-anim { 0% { transform: translateY(0); } 50% { transform: translateY(-24px); } 100% { transform: translateY(0); } }'
+              else:
+                  keyframes = '@keyframes motion-anim { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }'
+              custom_css.append(keyframes)
+              custom_css.append('.product { animation: motion-anim ' + str(motion_duration) + 's ease-in-out infinite alternate !important; transform-origin: 50% 100% !important; }')
+
               'product_name': os.environ.get('PRODUCT_NAME') or 'Producto',
               'product_description': os.environ.get('PRODUCT_DESCRIPTION') or '',
               'product_price': os.environ.get('PRODUCT_PRICE') or '',
